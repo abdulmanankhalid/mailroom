@@ -141,3 +141,9 @@ def test_a_long_subject_is_too_long_even_with_a_second_subject_label() -> None:
 def test_no_sign_off_is_one_problem() -> None:
     issue_text = TOP + GREETING + LINK + FOOTER
     assert mailroom.check_issue(issue_text) == ["no sign-off"]
+
+
+def test_no_preview_with_the_greeting_on_line_2_is_one_problem() -> None:
+    top = "Subject: Quaror Agent Notes starts Monday\n"
+    issue_text = top + GREETING + LINK + SIGN_OFF + FOOTER
+    assert mailroom.check_issue(issue_text) == ["preview missing"]

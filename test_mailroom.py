@@ -262,3 +262,9 @@ def test_a_run_date_that_is_not_real_is_an_error_and_exits_2(capsys) -> None:
     error = capsys.readouterr().err
     assert error.split("error: ")[1] == "argument --run-date: invalid fromisoformat value: '2026-02-30'\n"
     assert caught.value.code == 2
+
+
+def test_subscribers_since_0_days_is_not_the_same_as_leaving_it_out(capsys) -> None:
+    sys.argv = ["mailroom", "subscribers", "--since-days", "0", "--run-date", "2026-11-20"]
+    mailroom.commands.main()
+    assert capsys.readouterr().out == "Joined in the last 0 days: 0\n"

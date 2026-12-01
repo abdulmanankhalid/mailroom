@@ -80,6 +80,13 @@ def test_no_subject_line_is_missing() -> None:
     assert mailroom.check_subject(issue_text) == ["missing"]
 
 
+def test_subject_length_is_what_len_counts_so_this_emoji_is_2() -> None:
+    subject = "👍🏽 Thanks for joining Quaror Agent Notes this week"
+    assert len(subject) == 50
+    assert mailroom.check_subject("Subject: " + subject + "\n\nHi there") == []
+    assert mailroom.check_subject("Subject: " + subject + "!\n\nHi there") == ["too long"]
+
+
 TOP = "Subject: Quaror Agent Notes starts Monday\nPreview: We build your agent and run it.\n\n"
 GREETING = "Hi {{first_name}},\n\n"
 LINK = "[Book a call](https://quaror.example/call)\n\n"

@@ -33,6 +33,11 @@ def test_someone_who_joined_exactly_30_days_ago_counts() -> None:
     assert mailroom.count_recent(subscribers, 30, "2026-11-20") == 1
 
 
+def test_someone_who_joined_after_the_run_date_does_not_count() -> None:
+    subscribers = [{"joined_on": "2026-11-21"}]
+    assert mailroom.count_recent(subscribers, 30, "2026-11-20") == 0
+
+
 def test_next_send_is_first_monday_of_next_month() -> None:
     assert mailroom.next_send("2026-11-20") == "2026-12-07"
 

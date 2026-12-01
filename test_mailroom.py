@@ -48,3 +48,33 @@ def test_next_send_skips_a_first_monday_that_is_today() -> None:
 
 def test_next_send_from_the_last_day_of_the_year_is_in_january() -> None:
     assert mailroom.next_send("2026-12-31") == "2027-01-04"
+
+
+def test_a_normal_subject_has_no_problems() -> None:
+    issue_text = "Subject: Quaror Agent Notes starts Monday\n\nHi there"
+    assert mailroom.check_subject(issue_text) == []
+
+
+def test_a_subject_of_50_characters_has_no_problems() -> None:
+    issue_text = "Subject: Your Quaror agent goes live on Monday, ready to go\n\nHi there"
+    assert mailroom.check_subject(issue_text) == []
+
+
+def test_a_subject_of_51_characters_is_too_long() -> None:
+    issue_text = "Subject: Your Quaror agent goes live on Monday, ready to go.\n\nHi there"
+    assert mailroom.check_subject(issue_text) == ["too long"]
+
+
+def test_an_empty_subject_is_empty() -> None:
+    issue_text = "Subject:\n\nHi there"
+    assert mailroom.check_subject(issue_text) == ["empty"]
+
+
+def test_a_subject_of_only_spaces_is_empty() -> None:
+    issue_text = "Subject:     \n\nHi there"
+    assert mailroom.check_subject(issue_text) == ["empty"]
+
+
+def test_no_subject_line_is_missing() -> None:
+    issue_text = "Hi there"
+    assert mailroom.check_subject(issue_text) == ["missing"]

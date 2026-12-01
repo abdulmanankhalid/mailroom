@@ -7,7 +7,8 @@
 - Never use a real person's email address. Use @example.com, and @resend.dev for practice sends.
 - Commit and push after every step.
 - Before any send, show me the issue and the number of recipients, and wait for my yes.
-- Behaviors first. I give the expected answers, you write them as checks, show them failing, then write the code.
+- Behaviors first. I give the expected answers, you write them as tests, show them failing, then write the code.
+- The checks are now tests, in test_mailroom.py: one test per behavior, each named for the behavior it checks. Run them with `uv run pytest`.
 - Never read today's date inside the logic. Pass the run date in. Only the command line may read today's date.
 - When something breaks, show me the full error before changing anything.
 

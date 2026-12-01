@@ -12,5 +12,6 @@ assert mailroom.count_recent([{"joined_on": "2026-10-21"}], 30, "2026-11-20") ==
 
 assert mailroom.next_send("2026-11-20") == "2026-12-07"
 assert mailroom.next_send("2026-12-07") == "2027-01-04"
+assert mailroom.next_send("2026-12-31") == "2027-01-04"
 
 print("All checks passed")

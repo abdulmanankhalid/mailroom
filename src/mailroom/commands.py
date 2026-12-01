@@ -13,7 +13,7 @@ def problem_line(problem: str) -> str:
 
 
 def run_check(words: list[str]) -> None:
-    if len(words) < 3:
+    if len(words) != 3:
         print("Usage: mailroom check <issue file>")
         sys.exit(1)
     path = words[2]

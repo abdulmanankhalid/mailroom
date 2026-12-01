@@ -119,3 +119,9 @@ def test_two_links_is_one_problem_even_when_one_is_http() -> None:
 def test_no_footer_and_no_greeting_is_two_problems() -> None:
     issue_text = TOP + "Hi there,\n\n" + LINK + SIGN_OFF
     assert mailroom.check_issue(issue_text) == ["no greeting", "no footer"]
+
+
+def test_no_preview_line_is_one_problem() -> None:
+    top = "Subject: Quaror Agent Notes starts Monday\n\n"
+    issue_text = top + GREETING + LINK + SIGN_OFF + FOOTER
+    assert mailroom.check_issue(issue_text) == ["preview missing"]

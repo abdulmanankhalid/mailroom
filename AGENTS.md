@@ -7,6 +7,7 @@
 - Never use a real person's email address. Use @example.com, and @resend.dev for practice sends.
 - Commit and push after every step.
 - Before any send, show me the issue and the number of recipients, and wait for my yes.
+- Behaviors first. I give the expected answers, you write them as checks, show them failing, then write the code.
 
 ## How I learn
 

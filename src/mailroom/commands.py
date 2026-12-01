@@ -57,11 +57,24 @@ def run_next_send() -> None:
     print(next_send(args.run_date.isoformat()))
 
 
+def is_command(word: str) -> bool:
+    return word == "subscribers" or word == "next-send" or word == "check"
+
+
+def show_usage() -> None:
+    print("Usage: mailroom subscribers | mailroom next-send | mailroom check <issue file>")
+    sys.exit(1)
+
+
 def main() -> None:
-    for word in sys.argv:
-        if word == "subscribers":
-            run_subscribers()
-        if word == "next-send":
-            run_next_send()
-        if word == "check":
-            run_check(sys.argv)
+    commands = [word for word in sys.argv if is_command(word)]
+    if commands == []:
+        show_usage()
+    if commands[0] == "check":
+        run_check(sys.argv)
+    if len(commands) > 1:
+        show_usage()
+    if commands[0] == "subscribers":
+        run_subscribers()
+    if commands[0] == "next-send":
+        run_next_send()

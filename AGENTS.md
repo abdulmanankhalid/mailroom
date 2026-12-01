@@ -8,6 +8,7 @@
 - Commit and push after every step.
 - Before any send, show me the issue and the number of recipients, and wait for my yes.
 - Behaviors first. I give the expected answers, you write them as checks, show them failing, then write the code.
+- Never read today's date inside the logic. Pass the run date in. Only the command line may read today's date.
 
 ## How I learn
 

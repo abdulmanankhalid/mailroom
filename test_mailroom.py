@@ -78,3 +78,37 @@ def test_a_subject_of_only_spaces_is_empty() -> None:
 def test_no_subject_line_is_missing() -> None:
     issue_text = "Hi there"
     assert mailroom.check_subject(issue_text) == ["missing"]
+
+
+TOP = "Subject: Quaror Agent Notes starts Monday\nPreview: We build your agent and run it.\n\n"
+GREETING = "Hi {{first_name}},\n\n"
+LINK = "[Book a call](https://quaror.example/call)\n\n"
+HTTP_LINK = "[See prices](http://quaror.example/prices)\n\n"
+SIGN_OFF = "Talk soon,\nThe Quaror team\n\n"
+FOOTER = "You're getting this because you joined the waitlist.\nUnsubscribe: {{unsubscribe_url}}\n"
+
+
+def test_issue_01_has_no_problems() -> None:
+    issue_text = mailroom.read_issue("issues/issue-01.md")
+    assert mailroom.check_issue(issue_text) == []
+
+
+def test_a_preview_of_91_characters_is_one_problem() -> None:
+    top = "Subject: Quaror Agent Notes starts Monday\nPreview: We build an AI agent for your business and keep it running. Book one free setup call today!\n\n"
+    issue_text = top + GREETING + LINK + SIGN_OFF + FOOTER
+    assert mailroom.check_issue(issue_text) == ["preview too long"]
+
+
+def test_no_first_name_in_the_body_is_one_problem() -> None:
+    issue_text = TOP + "Hi there,\n\n" + LINK + SIGN_OFF + FOOTER
+    assert mailroom.check_issue(issue_text) == ["no greeting"]
+
+
+def test_two_links_is_one_problem_even_when_one_is_http() -> None:
+    issue_text = TOP + GREETING + LINK + HTTP_LINK + SIGN_OFF + FOOTER
+    assert mailroom.check_issue(issue_text) == ["not exactly one link"]
+
+
+def test_no_footer_and_no_greeting_is_two_problems() -> None:
+    issue_text = TOP + "Hi there,\n\n" + LINK + SIGN_OFF
+    assert mailroom.check_issue(issue_text) == ["no greeting", "no footer"]

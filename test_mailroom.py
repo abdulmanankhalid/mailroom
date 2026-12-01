@@ -136,3 +136,8 @@ def test_an_empty_preview_is_one_problem() -> None:
 def test_a_long_subject_is_too_long_even_with_a_second_subject_label() -> None:
     issue_text = "Subject: Hi Subject: Your Quaror agent goes live on Monday, ready to go\n\nHi there"
     assert mailroom.check_subject(issue_text) == ["too long"]
+
+
+def test_no_sign_off_is_one_problem() -> None:
+    issue_text = TOP + GREETING + LINK + FOOTER
+    assert mailroom.check_issue(issue_text) == ["no sign-off"]

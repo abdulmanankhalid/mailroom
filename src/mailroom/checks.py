@@ -1,48 +1,4 @@
-import csv
-import sys
-from datetime import date, timedelta
-from pathlib import Path
-
-
-def read_subscribers(path: str) -> list[dict[str, str]]:
-    with open(path) as file:
-        return [row for row in csv.DictReader(file)]
-
-
-def count_all(subscribers: list[dict[str, str]]) -> int:
-    total = 0
-    for subscriber in subscribers:
-        total = total + 1
-    return total
-
-
-def count_group(subscribers: list[dict[str, str]], group: str) -> int:
-    total = 0
-    for subscriber in subscribers:
-        if subscriber["group"] == group:
-            total = total + 1
-    return total
-
-
-def count_recent(subscribers: list[dict[str, str]], days: int, run_date: str) -> int:
-    end = date.fromisoformat(run_date)
-    start = end - timedelta(days=days)
-    total = 0
-    for subscriber in subscribers:
-        joined_on = date.fromisoformat(subscriber["joined_on"])
-        if joined_on >= start and joined_on <= end:
-            total = total + 1
-    return total
-
-
-def next_send(run_date: str) -> str:
-    start = date.fromisoformat(run_date)
-    day = start
-    while day.month == start.month:
-        day = day + timedelta(days=1)
-    while day.weekday() != 0:
-        day = day + timedelta(days=1)
-    return day.isoformat()
+from mailroom.issue import count_text, get_body, get_preview, has_preview
 
 
 def check_subject(issue_text: str) -> list[str]:
@@ -56,38 +12,6 @@ def check_subject(issue_text: str) -> list[str]:
     if len(subject) > 50:
         return ["too long"]
     return []
-
-
-def read_issue(path: str) -> str:
-    return Path(path).read_text(encoding="utf-8")
-
-
-def count_text(text: str, piece: str) -> int:
-    return len(text.split(piece)) - 1
-
-
-def has_preview(issue_text: str) -> bool:
-    parts = issue_text.split("\nPreview:")
-    return len(parts) > 1 and count_text(parts[0], "\n") == 0
-
-
-def get_preview(issue_text: str) -> str:
-    if not has_preview(issue_text):
-        return ""
-    return issue_text.split("\nPreview:")[1].split("\n")[0].strip()
-
-
-def get_body(issue_text: str) -> str:
-    top_lines = 1
-    if has_preview(issue_text):
-        top_lines = 2
-    body = ""
-    line_number = 1
-    for line in issue_text.split("\n"):
-        if line_number > top_lines:
-            body = body + line + "\n"
-        line_number = line_number + 1
-    return body
 
 
 def has_one_link(body: str) -> bool:
@@ -145,11 +69,3 @@ def has_problem(issue_text: str, problem: str) -> bool:
 def check_issue(issue_text: str) -> list[str]:
     problems = ["missing", "empty", "too long", "preview missing", "preview empty", "preview too long", "no greeting", "not exactly one link", "no sign-off", "no footer"]
     return [problem for problem in problems if has_problem(issue_text, problem)]
-
-
-for word in sys.argv:
-    if word == "subscribers":
-        subscribers = read_subscribers("data/subscribers.csv")
-        print("Total:", count_all(subscribers))
-        for group in ["small-business", "online-stores", "agencies"]:
-            print(group + ":", count_group(subscribers, group))

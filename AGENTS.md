@@ -12,6 +12,7 @@
 - I decide the test cases and their answers. Never change an expected answer to make a test pass.
 - Count length as what Python's `len()` counts, for every limit in docs/email-rules.md. So 👍🏽 counts as 2, though a person sees 1.
 - Never read today's date inside the logic. Pass the run date in. Only the command line may read today's date.
+- One module per job. Only the commands module prints.
 - When something breaks, show me the full error before changing anything.
 
 ## How I learn

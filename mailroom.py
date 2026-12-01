@@ -44,6 +44,19 @@ def next_send(run_date: str) -> str:
     return day.isoformat()
 
 
+def check_subject(issue_text: str) -> list[str]:
+    first_line = issue_text.split("\n")[0]
+    parts = first_line.split("Subject:")
+    if len(parts) == 1 or parts[0] != "":
+        return ["missing"]
+    subject = parts[1].strip()
+    if subject == "":
+        return ["empty"]
+    if len(subject) > 50:
+        return ["too long"]
+    return []
+
+
 for word in sys.argv:
     if word == "subscribers":
         subscribers = read_subscribers("data/subscribers.csv")

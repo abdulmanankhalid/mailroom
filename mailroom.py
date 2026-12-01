@@ -3,8 +3,8 @@ import sys
 
 
 def read_subscribers(path: str) -> list[dict[str, str]]:
-    file = open(path)
-    return [row for row in csv.DictReader(file)]
+    with open(path) as file:
+        return [row for row in csv.DictReader(file)]
 
 
 def count_all(subscribers: list[dict[str, str]]) -> int:

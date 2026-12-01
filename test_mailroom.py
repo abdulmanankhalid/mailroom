@@ -125,3 +125,9 @@ def test_no_preview_line_is_one_problem() -> None:
     top = "Subject: Quaror Agent Notes starts Monday\n\n"
     issue_text = top + GREETING + LINK + SIGN_OFF + FOOTER
     assert mailroom.check_issue(issue_text) == ["preview missing"]
+
+
+def test_an_empty_preview_is_one_problem() -> None:
+    top = "Subject: Quaror Agent Notes starts Monday\nPreview:\n\n"
+    issue_text = top + GREETING + LINK + SIGN_OFF + FOOTER
+    assert mailroom.check_issue(issue_text) == ["preview empty"]

@@ -1,6 +1,7 @@
 import csv
 import sys
 from datetime import date, timedelta
+from pathlib import Path
 
 
 def read_subscribers(path: str) -> list[dict[str, str]]:
@@ -55,6 +56,65 @@ def check_subject(issue_text: str) -> list[str]:
     if len(subject) > 50:
         return ["too long"]
     return []
+
+
+def read_issue(path: str) -> str:
+    return Path(path).read_text(encoding="utf-8")
+
+
+def count_text(text: str, piece: str) -> int:
+    return len(text.split(piece)) - 1
+
+
+def get_preview(issue_text: str) -> str:
+    parts = issue_text.split("\nPreview:")
+    if len(parts) == 1 or count_text(parts[0], "\n") > 0:
+        return ""
+    return parts[1].split("\n")[0].strip()
+
+
+def get_body(issue_text: str) -> str:
+    body = ""
+    line_number = 1
+    for line in issue_text.split("\n"):
+        if line_number > 2:
+            body = body + line + "\n"
+        line_number = line_number + 1
+    return body
+
+
+def has_one_link(body: str) -> bool:
+    return count_text(body, "](") == 1 and count_text(body, "](https://") == 1
+
+
+def has_footer(body: str) -> bool:
+    second_last = ""
+    last = ""
+    for line in body.split("\n"):
+        if line.strip() != "":
+            second_last = last
+            last = line
+    reason = second_last.split("You're getting this because")
+    starts_right = len(reason) > 1 and reason[0] == ""
+    return starts_right and count_text(last, "Unsubscribe: {{unsubscribe_url}}") > 0
+
+
+def has_problem(issue_text: str, problem: str) -> bool:
+    body = get_body(issue_text)
+    if problem == "preview too long":
+        return len(get_preview(issue_text)) > 90
+    if problem == "no greeting":
+        return count_text(body, "{{first_name}}") == 0
+    if problem == "not exactly one link":
+        return not has_one_link(body)
+    if problem == "no footer":
+        return not has_footer(body)
+    return check_subject(issue_text) == [problem]
+
+
+def check_issue(issue_text: str) -> list[str]:
+    problems = ["missing", "empty", "too long", "preview too long", "no greeting", "not exactly one link", "no footer"]
+    return [problem for problem in problems if has_problem(issue_text, problem)]
 
 
 for word in sys.argv:

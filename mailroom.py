@@ -47,8 +47,8 @@ def next_send(run_date: str) -> str:
 
 def check_subject(issue_text: str) -> list[str]:
     first_line = issue_text.split("\n")[0]
-    parts = first_line.split("Subject:")
-    if len(parts) == 1 or parts[0] != "":
+    parts = ("\n" + first_line).split("\nSubject:")
+    if len(parts) == 1:
         return ["missing"]
     subject = parts[1].strip()
     if subject == "":

@@ -66,11 +66,15 @@ def count_text(text: str, piece: str) -> int:
     return len(text.split(piece)) - 1
 
 
-def get_preview(issue_text: str) -> str:
+def has_preview(issue_text: str) -> bool:
     parts = issue_text.split("\nPreview:")
-    if len(parts) == 1 or count_text(parts[0], "\n") > 0:
+    return len(parts) > 1 and count_text(parts[0], "\n") == 0
+
+
+def get_preview(issue_text: str) -> str:
+    if not has_preview(issue_text):
         return ""
-    return parts[1].split("\n")[0].strip()
+    return issue_text.split("\nPreview:")[1].split("\n")[0].strip()
 
 
 def get_body(issue_text: str) -> str:
@@ -101,6 +105,8 @@ def has_footer(body: str) -> bool:
 
 def has_problem(issue_text: str, problem: str) -> bool:
     body = get_body(issue_text)
+    if problem == "preview missing":
+        return not has_preview(issue_text)
     if problem == "preview too long":
         return len(get_preview(issue_text)) > 90
     if problem == "no greeting":
@@ -113,7 +119,7 @@ def has_problem(issue_text: str, problem: str) -> bool:
 
 
 def check_issue(issue_text: str) -> list[str]:
-    problems = ["missing", "empty", "too long", "preview too long", "no greeting", "not exactly one link", "no footer"]
+    problems = ["missing", "empty", "too long", "preview missing", "preview too long", "no greeting", "not exactly one link", "no footer"]
     return [problem for problem in problems if has_problem(issue_text, problem)]
 
 

@@ -107,6 +107,8 @@ def has_problem(issue_text: str, problem: str) -> bool:
     body = get_body(issue_text)
     if problem == "preview missing":
         return not has_preview(issue_text)
+    if problem == "preview empty":
+        return has_preview(issue_text) and get_preview(issue_text) == ""
     if problem == "preview too long":
         return len(get_preview(issue_text)) > 90
     if problem == "no greeting":
@@ -119,7 +121,7 @@ def has_problem(issue_text: str, problem: str) -> bool:
 
 
 def check_issue(issue_text: str) -> list[str]:
-    problems = ["missing", "empty", "too long", "preview missing", "preview too long", "no greeting", "not exactly one link", "no footer"]
+    problems = ["missing", "empty", "too long", "preview missing", "preview empty", "preview too long", "no greeting", "not exactly one link", "no footer"]
     return [problem for problem in problems if has_problem(issue_text, problem)]
 
 

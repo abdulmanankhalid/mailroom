@@ -34,6 +34,16 @@ def count_recent(subscribers: list[dict[str, str]], days: int, run_date: str) ->
     return total
 
 
+def next_send(run_date: str) -> str:
+    start = date.fromisoformat(run_date)
+    day = start
+    while day.month == start.month:
+        day = day + timedelta(days=1)
+    while day.weekday() != 0:
+        day = day + timedelta(days=1)
+    return day.isoformat()
+
+
 for word in sys.argv:
     if word == "subscribers":
         subscribers = read_subscribers("data/subscribers.csv")

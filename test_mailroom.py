@@ -1,4 +1,9 @@
+import sys
+
+import pytest
+
 import mailroom
+import mailroom.commands
 
 FILE = "data/subscribers.csv"
 
@@ -156,3 +161,43 @@ def test_preview_length_is_what_len_counts_so_this_emoji_is_2() -> None:
     assert len(preview) == 90
     assert mailroom.check_issue(top + preview + rest) == []
     assert mailroom.check_issue(top + preview + "!" + rest) == ["preview too long"]
+
+
+def test_check_prints_ok_and_exits_0_for_a_good_issue(capsys) -> None:
+    sys.argv = ["mailroom", "check", "issues/issue-01.md"]
+    with pytest.raises(SystemExit) as caught:
+        mailroom.commands.main()
+    assert capsys.readouterr().out == "OK\n"
+    assert caught.value.code == 0
+
+
+def test_check_prints_every_problem_on_its_own_line_and_exits_1(capsys) -> None:
+    sys.argv = ["mailroom", "check", "test_issues/two-problems.md"]
+    with pytest.raises(SystemExit) as caught:
+        mailroom.commands.main()
+    assert capsys.readouterr().out == "subject too long\nno greeting\n"
+    assert caught.value.code == 1
+
+
+def test_check_says_subject_missing_when_there_is_no_subject() -> None:
+    assert mailroom.commands.problem_line("missing") == "subject missing"
+
+
+def test_check_says_subject_empty_when_the_subject_is_empty() -> None:
+    assert mailroom.commands.problem_line("empty") == "subject empty"
+
+
+def test_check_says_file_not_found_and_exits_1(capsys) -> None:
+    sys.argv = ["mailroom", "check", "issues/nope.md"]
+    with pytest.raises(SystemExit) as caught:
+        mailroom.commands.main()
+    assert capsys.readouterr().out == "File not found: issues/nope.md\n"
+    assert caught.value.code == 1
+
+
+def test_check_without_a_file_name_shows_the_usage_and_exits_1(capsys) -> None:
+    sys.argv = ["mailroom", "check"]
+    with pytest.raises(SystemExit) as caught:
+        mailroom.commands.main()
+    assert capsys.readouterr().out == "Usage: mailroom check <issue file>\n"
+    assert caught.value.code == 1

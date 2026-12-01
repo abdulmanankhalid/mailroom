@@ -67,7 +67,7 @@ def show_usage(code: int) -> None:
 
 
 def main() -> None:
-    if len(sys.argv) == 2 and sys.argv[1] == "--help":
+    if len(sys.argv) == 2 and (sys.argv[1] == "--help" or sys.argv[1] == "-h"):
         show_usage(0)
     commands = [word for word in sys.argv if is_command(word)]
     if commands == []:

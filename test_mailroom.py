@@ -1,4 +1,5 @@
 import sys
+from datetime import date
 
 import pytest
 
@@ -209,3 +210,55 @@ def test_check_with_two_files_shows_the_usage_and_exits_1(capsys) -> None:
         mailroom.commands.main()
     assert capsys.readouterr().out == "Usage: mailroom check <issue file>\n"
     assert caught.value.code == 1
+
+
+def test_subscribers_without_days_prints_the_four_totals(capsys) -> None:
+    sys.argv = ["mailroom", "subscribers"]
+    mailroom.commands.main()
+    assert capsys.readouterr().out == "Total: 24\nsmall-business: 8\nonline-stores: 8\nagencies: 8\n"
+
+
+def test_subscribers_since_days_prints_only_how_many_joined(capsys) -> None:
+    sys.argv = ["mailroom", "subscribers", "--since-days", "30", "--run-date", "2026-11-20"]
+    mailroom.commands.main()
+    assert capsys.readouterr().out == "Joined in the last 30 days: 7\n"
+
+
+def test_subscribers_since_negative_days_counts_0(capsys) -> None:
+    sys.argv = ["mailroom", "subscribers", "--since-days", "-1", "--run-date", "2026-11-20"]
+    mailroom.commands.main()
+    assert capsys.readouterr().out == "Joined in the last -1 days: 0\n"
+
+
+def test_subscribers_since_days_without_a_run_date_uses_today(capsys) -> None:
+    sys.argv = ["mailroom", "subscribers", "--since-days", "30"]
+    mailroom.commands.main()
+    count = mailroom.count_recent(mailroom.read_subscribers(FILE), 30, date.today().isoformat())
+    assert capsys.readouterr().out == "Joined in the last 30 days: " + str(count) + "\n"
+
+
+def test_next_send_command_prints_only_the_date(capsys) -> None:
+    sys.argv = ["mailroom", "next-send", "--run-date", "2026-11-20"]
+    mailroom.commands.main()
+    assert capsys.readouterr().out == "2026-12-07\n"
+
+
+def test_next_send_command_on_a_send_day_prints_the_next_month(capsys) -> None:
+    sys.argv = ["mailroom", "next-send", "--run-date", "2026-12-07"]
+    mailroom.commands.main()
+    assert capsys.readouterr().out == "2027-01-04\n"
+
+
+def test_next_send_command_without_a_run_date_uses_today(capsys) -> None:
+    sys.argv = ["mailroom", "next-send"]
+    mailroom.commands.main()
+    assert capsys.readouterr().out == mailroom.next_send(date.today().isoformat()) + "\n"
+
+
+def test_a_run_date_that_is_not_real_is_an_error_and_exits_2(capsys) -> None:
+    sys.argv = ["mailroom", "next-send", "--run-date", "2026-02-30"]
+    with pytest.raises(SystemExit) as caught:
+        mailroom.commands.main()
+    error = capsys.readouterr().err
+    assert error.split("error: ")[1] == "argument --run-date: invalid fromisoformat value: '2026-02-30'\n"
+    assert caught.value.code == 2

@@ -61,19 +61,21 @@ def is_command(word: str) -> bool:
     return word == "subscribers" or word == "next-send" or word == "check"
 
 
-def show_usage() -> None:
+def show_usage(code: int) -> None:
     print("Usage: mailroom subscribers | mailroom next-send | mailroom check <issue file>")
-    sys.exit(1)
+    sys.exit(code)
 
 
 def main() -> None:
+    if len(sys.argv) == 2 and sys.argv[1] == "--help":
+        show_usage(0)
     commands = [word for word in sys.argv if is_command(word)]
     if commands == []:
-        show_usage()
+        show_usage(1)
     if commands[0] == "check":
         run_check(sys.argv)
     if len(commands) > 1:
-        show_usage()
+        show_usage(1)
     if commands[0] == "subscribers":
         run_subscribers()
     if commands[0] == "next-send":

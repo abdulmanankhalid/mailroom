@@ -78,10 +78,13 @@ def get_preview(issue_text: str) -> str:
 
 
 def get_body(issue_text: str) -> str:
+    top_lines = 1
+    if has_preview(issue_text):
+        top_lines = 2
     body = ""
     line_number = 1
     for line in issue_text.split("\n"):
-        if line_number > 2:
+        if line_number > top_lines:
             body = body + line + "\n"
         line_number = line_number + 1
     return body

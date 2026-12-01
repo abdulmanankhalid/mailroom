@@ -262,3 +262,27 @@ def test_a_run_date_that_is_not_real_is_an_error_and_exits_2(capsys) -> None:
     error = capsys.readouterr().err
     assert error.split("error: ")[1] == "argument --run-date: invalid fromisoformat value: '2026-02-30'\n"
     assert caught.value.code == 2
+
+
+def test_no_command_shows_the_usage_and_exits_1(capsys) -> None:
+    sys.argv = ["mailroom"]
+    with pytest.raises(SystemExit) as caught:
+        mailroom.commands.main()
+    assert capsys.readouterr().out == "Usage: mailroom subscribers | mailroom next-send | mailroom check <issue file>\n"
+    assert caught.value.code == 1
+
+
+def test_an_unknown_command_shows_the_usage_and_exits_1(capsys) -> None:
+    sys.argv = ["mailroom", "banana"]
+    with pytest.raises(SystemExit) as caught:
+        mailroom.commands.main()
+    assert capsys.readouterr().out == "Usage: mailroom subscribers | mailroom next-send | mailroom check <issue file>\n"
+    assert caught.value.code == 1
+
+
+def test_subscribers_check_shows_the_usage_and_exits_1(capsys) -> None:
+    sys.argv = ["mailroom", "subscribers", "check"]
+    with pytest.raises(SystemExit) as caught:
+        mailroom.commands.main()
+    assert capsys.readouterr().out == "Usage: mailroom subscribers | mailroom next-send | mailroom check <issue file>\n"
+    assert caught.value.code == 1

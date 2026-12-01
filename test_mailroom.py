@@ -300,3 +300,11 @@ def test_help_shows_the_usage_and_exits_0(capsys) -> None:
         mailroom.commands.main()
     assert capsys.readouterr().out == "Usage: mailroom subscribers | mailroom next-send | mailroom check <issue file>\n"
     assert caught.value.code == 0
+
+
+def test_short_help_shows_the_usage_and_exits_0(capsys) -> None:
+    sys.argv = ["mailroom", "-h"]
+    with pytest.raises(SystemExit) as caught:
+        mailroom.commands.main()
+    assert capsys.readouterr().out == "Usage: mailroom subscribers | mailroom next-send | mailroom check <issue file>\n"
+    assert caught.value.code == 0

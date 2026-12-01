@@ -9,6 +9,7 @@
 - Before any send, show me the issue and the number of recipients, and wait for my yes.
 - Behaviors first. I give the expected answers, you write them as tests, show them failing, then write the code.
 - The checks are now tests, in test_mailroom.py: one test per behavior, each named for the behavior it checks. Run them with `uv run pytest`.
+- I decide the test cases and their answers. Never change an expected answer to make a test pass.
 - Never read today's date inside the logic. Pass the run date in. Only the command line may read today's date.
 - When something breaks, show me the full error before changing anything.
 

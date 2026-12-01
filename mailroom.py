@@ -1,5 +1,6 @@
 import csv
 import sys
+from datetime import date, timedelta
 
 
 def read_subscribers(path: str) -> list[dict[str, str]]:
@@ -18,6 +19,17 @@ def count_group(subscribers: list[dict[str, str]], group: str) -> int:
     total = 0
     for subscriber in subscribers:
         if subscriber["group"] == group:
+            total = total + 1
+    return total
+
+
+def count_recent(subscribers: list[dict[str, str]], days: int, run_date: str) -> int:
+    end = date.fromisoformat(run_date)
+    start = end - timedelta(days=days)
+    total = 0
+    for subscriber in subscribers:
+        joined_on = date.fromisoformat(subscriber["joined_on"])
+        if joined_on >= start and joined_on <= end:
             total = total + 1
     return total
 

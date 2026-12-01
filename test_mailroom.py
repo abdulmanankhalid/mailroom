@@ -147,3 +147,12 @@ def test_no_preview_with_the_greeting_on_line_2_is_one_problem() -> None:
     top = "Subject: Quaror Agent Notes starts Monday\n"
     issue_text = top + GREETING + LINK + SIGN_OFF + FOOTER
     assert mailroom.check_issue(issue_text) == ["preview missing"]
+
+
+def test_preview_length_is_what_len_counts_so_this_emoji_is_2() -> None:
+    preview = "👍🏽 We build an AI agent for your business and keep it running. Book a free setup call now."
+    rest = "\n\n" + GREETING + LINK + SIGN_OFF + FOOTER
+    top = "Subject: Quaror Agent Notes starts Monday\nPreview: "
+    assert len(preview) == 90
+    assert mailroom.check_issue(top + preview + rest) == []
+    assert mailroom.check_issue(top + preview + "!" + rest) == ["preview too long"]

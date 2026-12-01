@@ -268,3 +268,27 @@ def test_subscribers_since_0_days_is_not_the_same_as_leaving_it_out(capsys) -> N
     sys.argv = ["mailroom", "subscribers", "--since-days", "0", "--run-date", "2026-11-20"]
     mailroom.commands.main()
     assert capsys.readouterr().out == "Joined in the last 0 days: 0\n"
+
+
+def test_no_command_shows_the_usage_and_exits_1(capsys) -> None:
+    sys.argv = ["mailroom"]
+    with pytest.raises(SystemExit) as caught:
+        mailroom.commands.main()
+    assert capsys.readouterr().out == "Usage: mailroom subscribers | mailroom next-send | mailroom check <issue file>\n"
+    assert caught.value.code == 1
+
+
+def test_an_unknown_command_shows_the_usage_and_exits_1(capsys) -> None:
+    sys.argv = ["mailroom", "banana"]
+    with pytest.raises(SystemExit) as caught:
+        mailroom.commands.main()
+    assert capsys.readouterr().out == "Usage: mailroom subscribers | mailroom next-send | mailroom check <issue file>\n"
+    assert caught.value.code == 1
+
+
+def test_subscribers_check_shows_the_usage_and_exits_1(capsys) -> None:
+    sys.argv = ["mailroom", "subscribers", "check"]
+    with pytest.raises(SystemExit) as caught:
+        mailroom.commands.main()
+    assert capsys.readouterr().out == "Usage: mailroom subscribers | mailroom next-send | mailroom check <issue file>\n"
+    assert caught.value.code == 1

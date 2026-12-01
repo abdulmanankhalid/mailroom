@@ -91,6 +91,25 @@ def has_one_link(body: str) -> bool:
     return count_text(body, "](") == 1 and count_text(body, "](https://") == 1
 
 
+def is_reason_line(line: str) -> bool:
+    parts = line.split("You're getting this because")
+    return len(parts) > 1 and parts[0] == ""
+
+
+def is_unsubscribe_line(line: str) -> bool:
+    return count_text(line, "Unsubscribe: {{unsubscribe_url}}") > 0
+
+
+def has_sign_off(body: str) -> bool:
+    second_last = ""
+    last = ""
+    for line in body.split("\n"):
+        if line.strip() != "" and not is_reason_line(line) and not is_unsubscribe_line(line):
+            second_last = last
+            last = line
+    return second_last.strip() == "Talk soon," and last.strip() == "The Quaror team"
+
+
 def has_footer(body: str) -> bool:
     second_last = ""
     last = ""
@@ -98,9 +117,7 @@ def has_footer(body: str) -> bool:
         if line.strip() != "":
             second_last = last
             last = line
-    reason = second_last.split("You're getting this because")
-    starts_right = len(reason) > 1 and reason[0] == ""
-    return starts_right and count_text(last, "Unsubscribe: {{unsubscribe_url}}") > 0
+    return is_reason_line(second_last) and is_unsubscribe_line(last)
 
 
 def has_problem(issue_text: str, problem: str) -> bool:
@@ -115,13 +132,15 @@ def has_problem(issue_text: str, problem: str) -> bool:
         return count_text(body, "{{first_name}}") == 0
     if problem == "not exactly one link":
         return not has_one_link(body)
+    if problem == "no sign-off":
+        return not has_sign_off(body)
     if problem == "no footer":
         return not has_footer(body)
     return check_subject(issue_text) == [problem]
 
 
 def check_issue(issue_text: str) -> list[str]:
-    problems = ["missing", "empty", "too long", "preview missing", "preview empty", "preview too long", "no greeting", "not exactly one link", "no footer"]
+    problems = ["missing", "empty", "too long", "preview missing", "preview empty", "preview too long", "no greeting", "not exactly one link", "no sign-off", "no footer"]
     return [problem for problem in problems if has_problem(issue_text, problem)]
 
 

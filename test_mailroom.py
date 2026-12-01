@@ -201,3 +201,11 @@ def test_check_without_a_file_name_shows_the_usage_and_exits_1(capsys) -> None:
         mailroom.commands.main()
     assert capsys.readouterr().out == "Usage: mailroom check <issue file>\n"
     assert caught.value.code == 1
+
+
+def test_check_with_two_files_shows_the_usage_and_exits_1(capsys) -> None:
+    sys.argv = ["mailroom", "check", "issues/issue-01.md", "test_issues/two-problems.md"]
+    with pytest.raises(SystemExit) as caught:
+        mailroom.commands.main()
+    assert capsys.readouterr().out == "Usage: mailroom check <issue file>\n"
+    assert caught.value.code == 1

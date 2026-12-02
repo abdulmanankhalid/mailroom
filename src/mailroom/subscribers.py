@@ -111,10 +111,10 @@ def has_right_columns(path: str) -> bool:
 
 def read_subscribers(path: str, run_date: str) -> Report:
     report = Report([], [])
-    row_number = 1
     with open(path, encoding="utf-8", newline="") as file:
-        for row in csv.DictReader(file):
-            row_number = row_number + 1
+        reader = csv.DictReader(file)
+        for row in reader:
+            row_number = reader.line_num
             problems = shape_problems(row, row_number)
             if problems == []:
                 subscriber = make_subscriber(row)

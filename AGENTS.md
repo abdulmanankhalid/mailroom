@@ -20,6 +20,8 @@
 - A problem in a row (bad email, wrong date): report it with its row, keep checking the other rows, then exit 1. A problem with the whole file (missing, not UTF-8, wrong columns): stop right away with one sentence and exit 2.
 - The key and the address come from the environment. Sending works only against localhost or https://api.resend.com.
 - Handle each status on purpose. Never retry a 4xx.
+- Retry only what can succeed later: no connection, a timeout, a 429 or a 5xx. At most 3 tries, with growing waits. Never a 4xx.
+- Every send has an idempotency key, made from the issue and the recipient.
 - Send with a limit on how many at once.
 - When something breaks, show me the full error before changing anything.
 

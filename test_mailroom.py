@@ -321,3 +321,20 @@ def test_next_send_check_shows_the_usage_and_exits_1(capsys: pytest.CaptureFixtu
 def test_the_30_day_count_takes_the_run_date_as_text() -> None:
     subscribers = mailroom.read_subscribers(FILE)
     assert mailroom.count_recent(subscribers, 30, "2026-11-20") == 7
+
+
+def test_issue_01_has_one_link_to_the_setup_call() -> None:
+    issue = mailroom.read_issue("issues/issue-01.md")
+    assert issue.links == ["https://quaror.example/setup-call"]
+
+
+def test_personalize_puts_the_first_name_in_and_leaves_the_unsubscribe_url() -> None:
+    issue = mailroom.Issue(TOP + GREETING + LINK + SIGN_OFF + FOOTER)
+    expected = mailroom.Issue(TOP + "Hi Ayesha,\n\n" + LINK + SIGN_OFF + FOOTER)
+    assert issue.personalize("Ayesha").body == expected.body
+
+
+def test_personalize_leaves_the_original_issue_as_it_was() -> None:
+    issue = mailroom.Issue(TOP + GREETING + LINK + SIGN_OFF + FOOTER)
+    issue.personalize("Ayesha")
+    assert issue.body == mailroom.Issue(TOP + GREETING + LINK + SIGN_OFF + FOOTER).body

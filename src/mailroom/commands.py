@@ -5,6 +5,7 @@ from pathlib import Path
 
 from mailroom.checks import check_issue
 from mailroom.issue import read_issue
+from mailroom.signups import read_signups
 from mailroom.subscribers import count_all, count_group, count_recent, next_send, read_subscribers
 
 
@@ -57,8 +58,23 @@ def run_next_send() -> None:
     print(next_send(args.run_date.isoformat()))
 
 
+def run_import() -> None:
+    parser = make_parser()
+    parser.add_argument("file")
+    args = parser.parse_args()
+    if not Path(args.file).is_file():
+        print("File not found:", args.file)
+        sys.exit(1)
+    for signup in read_signups(args.file, args.run_date.isoformat()):
+        if signup.subscriber is None:
+            print("rejected", signup.first_name)
+        else:
+            print("accepted", signup.first_name)
+    sys.exit(0)
+
+
 def is_command(word: str) -> bool:
-    return word == "subscribers" or word == "next-send" or word == "check"
+    return word == "subscribers" or word == "next-send" or word == "check" or word == "import"
 
 
 def show_usage(code: int) -> None:
@@ -80,3 +96,5 @@ def main() -> None:
         run_subscribers()
     if commands[0] == "next-send":
         run_next_send()
+    if commands[0] == "import":
+        run_import()

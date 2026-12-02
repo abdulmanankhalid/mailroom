@@ -24,6 +24,36 @@ def make_subscriber(row: dict[str, str]) -> Subscriber:
     )
 
 
+def read_date(text: str) -> date | None:
+    try:
+        return date.fromisoformat(text)
+    except ValueError:
+        return None
+
+
+def is_email(email: str) -> bool:
+    parts = email.split("@")
+    return len(parts) == 2 and parts[0] != "" and parts[1] != ""
+
+
+def is_group(group: str) -> bool:
+    return group == "small-business" or group == "online-stores" or group == "agencies"
+
+
+def check_subscriber(row: dict[str, str]) -> Subscriber | None:
+    joined_on = read_date(row["joined_on"])
+    if joined_on is None or not is_email(row["email"]) or not is_group(row["group"]) or row["consent"] == "":
+        return None
+    return Subscriber(
+        first_name=row["first_name"],
+        last_name=row["last_name"],
+        email=row["email"],
+        group=row["group"],
+        joined_on=joined_on,
+        consent=row["consent"],
+    )
+
+
 def read_subscribers(path: str) -> list[Subscriber]:
     with open(path) as file:
         return [make_subscriber(row) for row in csv.DictReader(file)]

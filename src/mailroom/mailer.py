@@ -14,6 +14,13 @@ class Sent:
     message: str = ""
 
 
+@dataclass
+class Lookup:
+    status_code: int
+    last_event: str
+    message: str = ""
+
+
 def make_client(url: str, key: str, transport: httpx.BaseTransport | None = None) -> httpx.Client:
     return httpx.Client(base_url=url, headers={"Authorization": "Bearer " + key}, transport=transport)
 
@@ -52,11 +59,15 @@ def send_email(client: httpx.Client, to: str, issue: Issue) -> Sent | None:
     response = client.post("/emails", json=email)
     if not response.is_success:
         return Sent(response.status_code, "", server_message(response))
-    return Sent(response.status_code, str(response.json()["id"]))
+    body: dict[str, object] = response.json()
+    if "id" not in body:
+        return Sent(response.status_code, "", "The server's answer has no id")
+    return Sent(response.status_code, str(body["id"]))
 
 
-def email_status(client: httpx.Client, email_id: str) -> str | None:
+def email_status(client: httpx.Client, email_id: str) -> Lookup:
     response = client.get("/emails/" + email_id)
-    if response.status_code == 404:
-        return None
-    return str(response.json()["last_event"])
+    if not response.is_success:
+        return Lookup(response.status_code, "", server_message(response))
+    body: dict[str, object] = response.json()
+    return Lookup(response.status_code, str(body.get("last_event", "")))

@@ -552,7 +552,7 @@ def test_send_email_gives_back_the_status_code_and_the_id() -> None:
 
 def test_the_email_status_comes_from_getting_the_email_back() -> None:
     client = practice_client("http://localhost:4000")
-    assert mailroom.email_status(client, "email-1") == "delivered"
+    assert mailroom.email_status(client, "email-1").last_event == "delivered"
     assert SEEN[0].method == "GET"
     assert SEEN[0].url == "http://localhost:4000/emails/email-1"
 

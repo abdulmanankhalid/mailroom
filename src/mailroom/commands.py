@@ -157,11 +157,20 @@ def send_one(client: httpx.Client, issue_path: str, to: str) -> None:
             print(sent.message)
             sys.exit(1)
         print("id:", sent.id)
-        status = email_status(client, sent.id)
-        if status is None:
+        lookup = email_status(client, sent.id)
+        if lookup.status_code == 404:
             print("Unknown email id: " + sent.id)
             sys.exit(1)
-        print("status:", status)
+        if lookup.status_code != 200:
+            print("Status lookup failed: status code " + str(lookup.status_code) + ", " + lookup.message)
+            sys.exit(1)
+        if lookup.last_event == "":
+            print("Status lookup failed: the answer has no last_event")
+            sys.exit(1)
+        print("status:", lookup.last_event)
+    except httpx.TimeoutException:
+        print("Cannot reach " + address + ": the server did not answer in time.")
+        sys.exit(2)
     except httpx.TransportError:
         print("Cannot reach " + address + ": the practice server is not running.")
         print("Start it with: uv run python practice_server.py")

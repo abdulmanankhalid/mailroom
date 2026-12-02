@@ -1,3 +1,4 @@
+import asyncio
 import json
 import sys
 import time
@@ -878,3 +879,51 @@ def test_send_plan_waits_the_latency_before_each_request(monkeypatch: pytest.Mon
     client = mailroom.make_client("http://localhost:4000", "re_practice", httpx.MockTransport(server))
     mailroom.send_plan(client, plan_for_issue_01(), 0.3)
     assert events == ["wait 0.3", "request"] * 24
+
+
+def test_send_plan_at_once_keeps_the_plan_order_in_its_results() -> None:
+    plan = plan_for_issue_01()
+    tos = [entry.to for entry in plan.entries]
+
+    async def earlier_ones_answer_slower(request: httpx.Request) -> httpx.Response:
+        to = to_of(request)
+        await asyncio.sleep(0.001 * (len(tos) - tos.index(to)))
+        return httpx.Response(200, json={"id": "email-for-" + to})
+
+    transport = httpx.MockTransport(earlier_ones_answer_slower)
+    results = mailroom.send_plan_at_once("http://localhost:4000", "re_practice", plan, 0, 5, transport)
+    assert results == [mailroom.Sent(200, "email-for-" + to) for to in tos]
+
+
+def count_at_once(count: dict[str, int]) -> httpx.MockTransport:
+    async def server(request: httpx.Request) -> httpx.Response:
+        count["now"] = count["now"] + 1
+        count["most"] = max(count["most"], count["now"])
+        await asyncio.sleep(0.01)
+        count["now"] = count["now"] - 1
+        return httpx.Response(200, json={"id": "email-1"})
+
+    return httpx.MockTransport(server)
+
+
+def test_send_plan_at_once_never_runs_more_than_5_at_once() -> None:
+    count = {"now": 0, "most": 0}
+    mailroom.send_plan_at_once("http://localhost:4000", "re_practice", plan_for_issue_01(), 0, 5, count_at_once(count))
+    assert count["most"] <= 5
+
+
+def test_send_plan_at_once_does_run_5_at_once_when_it_can() -> None:
+    count = {"now": 0, "most": 0}
+    mailroom.send_plan_at_once("http://localhost:4000", "re_practice", plan_for_issue_01(), 0, 5, count_at_once(count))
+    assert count["most"] == 5
+
+
+def test_send_prints_how_many_emails_and_the_seconds_it_took() -> None:
+    assert mailroom.commands.time_line(24, 7.43) == "Sent 24 emails in 7.4 seconds"
+
+
+def test_send_reports_each_failed_email_with_its_number_and_address() -> None:
+    entries = [mailroom.Entry("a@example.com", "Hi", "Text"), mailroom.Entry("b@example.com", "Hi", "Text")]
+    results: list[mailroom.Sent | None] = [mailroom.Sent(200, "email-1"), mailroom.Sent(422, "", "Missing: subject")]
+    lines = mailroom.commands.failure_lines(mailroom.Plan(SEND_DATE, entries), results)
+    assert lines == ["email 2, b@example.com: status code 422, Missing: subject"]

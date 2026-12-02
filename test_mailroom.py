@@ -1227,3 +1227,10 @@ def test_send_dry_run_with_a_missing_subscribers_file_says_file_not_found_and_ex
         mailroom.commands.main()
     assert capsys.readouterr().out == "File not found: data/nope.csv\n"
     assert caught.value.code == 2
+
+
+def test_guard_blocks_text_that_is_not_json_and_exits_2(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as caught:
+        mailroom.commands.guard("this is not json")
+    assert capsys.readouterr().err == "Cannot read the tool call: it is not JSON\n"
+    assert caught.value.code == 2

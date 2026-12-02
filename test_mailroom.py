@@ -164,7 +164,7 @@ def test_preview_length_is_what_len_counts_so_this_emoji_is_2() -> None:
     assert mailroom.check_issue(top + preview + "!" + rest) == ["preview too long"]
 
 
-def test_check_prints_ok_and_exits_0_for_a_good_issue(capsys) -> None:
+def test_check_prints_ok_and_exits_0_for_a_good_issue(capsys: pytest.CaptureFixture[str]) -> None:
     sys.argv = ["mailroom", "check", "issues/issue-01.md"]
     with pytest.raises(SystemExit) as caught:
         mailroom.commands.main()
@@ -172,7 +172,7 @@ def test_check_prints_ok_and_exits_0_for_a_good_issue(capsys) -> None:
     assert caught.value.code == 0
 
 
-def test_check_prints_every_problem_on_its_own_line_and_exits_1(capsys) -> None:
+def test_check_prints_every_problem_on_its_own_line_and_exits_1(capsys: pytest.CaptureFixture[str]) -> None:
     sys.argv = ["mailroom", "check", "test_issues/two-problems.md"]
     with pytest.raises(SystemExit) as caught:
         mailroom.commands.main()
@@ -188,7 +188,7 @@ def test_check_says_subject_empty_when_the_subject_is_empty() -> None:
     assert mailroom.commands.problem_line("empty") == "subject empty"
 
 
-def test_check_says_file_not_found_and_exits_1(capsys) -> None:
+def test_check_says_file_not_found_and_exits_1(capsys: pytest.CaptureFixture[str]) -> None:
     sys.argv = ["mailroom", "check", "issues/nope.md"]
     with pytest.raises(SystemExit) as caught:
         mailroom.commands.main()
@@ -196,7 +196,7 @@ def test_check_says_file_not_found_and_exits_1(capsys) -> None:
     assert caught.value.code == 1
 
 
-def test_check_without_a_file_name_shows_the_usage_and_exits_1(capsys) -> None:
+def test_check_without_a_file_name_shows_the_usage_and_exits_1(capsys: pytest.CaptureFixture[str]) -> None:
     sys.argv = ["mailroom", "check"]
     with pytest.raises(SystemExit) as caught:
         mailroom.commands.main()
@@ -204,7 +204,7 @@ def test_check_without_a_file_name_shows_the_usage_and_exits_1(capsys) -> None:
     assert caught.value.code == 1
 
 
-def test_check_with_two_files_shows_the_usage_and_exits_1(capsys) -> None:
+def test_check_with_two_files_shows_the_usage_and_exits_1(capsys: pytest.CaptureFixture[str]) -> None:
     sys.argv = ["mailroom", "check", "issues/issue-01.md", "test_issues/two-problems.md"]
     with pytest.raises(SystemExit) as caught:
         mailroom.commands.main()
@@ -212,50 +212,50 @@ def test_check_with_two_files_shows_the_usage_and_exits_1(capsys) -> None:
     assert caught.value.code == 1
 
 
-def test_subscribers_without_days_prints_the_four_totals(capsys) -> None:
+def test_subscribers_without_days_prints_the_four_totals(capsys: pytest.CaptureFixture[str]) -> None:
     sys.argv = ["mailroom", "subscribers"]
     mailroom.commands.main()
     assert capsys.readouterr().out == "Total: 24\nsmall-business: 8\nonline-stores: 8\nagencies: 8\n"
 
 
-def test_subscribers_since_days_prints_only_how_many_joined(capsys) -> None:
+def test_subscribers_since_days_prints_only_how_many_joined(capsys: pytest.CaptureFixture[str]) -> None:
     sys.argv = ["mailroom", "subscribers", "--since-days", "30", "--run-date", "2026-11-20"]
     mailroom.commands.main()
     assert capsys.readouterr().out == "Joined in the last 30 days: 7\n"
 
 
-def test_subscribers_since_negative_days_counts_0(capsys) -> None:
+def test_subscribers_since_negative_days_counts_0(capsys: pytest.CaptureFixture[str]) -> None:
     sys.argv = ["mailroom", "subscribers", "--since-days", "-1", "--run-date", "2026-11-20"]
     mailroom.commands.main()
     assert capsys.readouterr().out == "Joined in the last -1 days: 0\n"
 
 
-def test_subscribers_since_days_without_a_run_date_uses_today(capsys) -> None:
+def test_subscribers_since_days_without_a_run_date_uses_today(capsys: pytest.CaptureFixture[str]) -> None:
     sys.argv = ["mailroom", "subscribers", "--since-days", "30"]
     mailroom.commands.main()
     count = mailroom.count_recent(mailroom.read_subscribers(FILE), 30, date.today().isoformat())
     assert capsys.readouterr().out == "Joined in the last 30 days: " + str(count) + "\n"
 
 
-def test_next_send_command_prints_only_the_date(capsys) -> None:
+def test_next_send_command_prints_only_the_date(capsys: pytest.CaptureFixture[str]) -> None:
     sys.argv = ["mailroom", "next-send", "--run-date", "2026-11-20"]
     mailroom.commands.main()
     assert capsys.readouterr().out == "2026-12-07\n"
 
 
-def test_next_send_command_on_a_send_day_prints_the_next_month(capsys) -> None:
+def test_next_send_command_on_a_send_day_prints_the_next_month(capsys: pytest.CaptureFixture[str]) -> None:
     sys.argv = ["mailroom", "next-send", "--run-date", "2026-12-07"]
     mailroom.commands.main()
     assert capsys.readouterr().out == "2027-01-04\n"
 
 
-def test_next_send_command_without_a_run_date_uses_today(capsys) -> None:
+def test_next_send_command_without_a_run_date_uses_today(capsys: pytest.CaptureFixture[str]) -> None:
     sys.argv = ["mailroom", "next-send"]
     mailroom.commands.main()
     assert capsys.readouterr().out == mailroom.next_send(date.today().isoformat()) + "\n"
 
 
-def test_a_run_date_that_is_not_real_is_an_error_and_exits_2(capsys) -> None:
+def test_a_run_date_that_is_not_real_is_an_error_and_exits_2(capsys: pytest.CaptureFixture[str]) -> None:
     sys.argv = ["mailroom", "next-send", "--run-date", "2026-02-30"]
     with pytest.raises(SystemExit) as caught:
         mailroom.commands.main()
@@ -264,13 +264,13 @@ def test_a_run_date_that_is_not_real_is_an_error_and_exits_2(capsys) -> None:
     assert caught.value.code == 2
 
 
-def test_subscribers_since_0_days_is_not_the_same_as_leaving_it_out(capsys) -> None:
+def test_subscribers_since_0_days_is_not_the_same_as_leaving_it_out(capsys: pytest.CaptureFixture[str]) -> None:
     sys.argv = ["mailroom", "subscribers", "--since-days", "0", "--run-date", "2026-11-20"]
     mailroom.commands.main()
     assert capsys.readouterr().out == "Joined in the last 0 days: 0\n"
 
 
-def test_no_command_shows_the_usage_and_exits_1(capsys) -> None:
+def test_no_command_shows_the_usage_and_exits_1(capsys: pytest.CaptureFixture[str]) -> None:
     sys.argv = ["mailroom"]
     with pytest.raises(SystemExit) as caught:
         mailroom.commands.main()
@@ -278,7 +278,7 @@ def test_no_command_shows_the_usage_and_exits_1(capsys) -> None:
     assert caught.value.code == 1
 
 
-def test_an_unknown_command_shows_the_usage_and_exits_1(capsys) -> None:
+def test_an_unknown_command_shows_the_usage_and_exits_1(capsys: pytest.CaptureFixture[str]) -> None:
     sys.argv = ["mailroom", "banana"]
     with pytest.raises(SystemExit) as caught:
         mailroom.commands.main()
@@ -286,7 +286,7 @@ def test_an_unknown_command_shows_the_usage_and_exits_1(capsys) -> None:
     assert caught.value.code == 1
 
 
-def test_subscribers_check_shows_the_usage_and_exits_1(capsys) -> None:
+def test_subscribers_check_shows_the_usage_and_exits_1(capsys: pytest.CaptureFixture[str]) -> None:
     sys.argv = ["mailroom", "subscribers", "check"]
     with pytest.raises(SystemExit) as caught:
         mailroom.commands.main()
@@ -294,7 +294,7 @@ def test_subscribers_check_shows_the_usage_and_exits_1(capsys) -> None:
     assert caught.value.code == 1
 
 
-def test_help_shows_the_usage_and_exits_0(capsys) -> None:
+def test_help_shows_the_usage_and_exits_0(capsys: pytest.CaptureFixture[str]) -> None:
     sys.argv = ["mailroom", "--help"]
     with pytest.raises(SystemExit) as caught:
         mailroom.commands.main()
@@ -302,7 +302,7 @@ def test_help_shows_the_usage_and_exits_0(capsys) -> None:
     assert caught.value.code == 0
 
 
-def test_short_help_shows_the_usage_and_exits_0(capsys) -> None:
+def test_short_help_shows_the_usage_and_exits_0(capsys: pytest.CaptureFixture[str]) -> None:
     sys.argv = ["mailroom", "-h"]
     with pytest.raises(SystemExit) as caught:
         mailroom.commands.main()
@@ -310,7 +310,7 @@ def test_short_help_shows_the_usage_and_exits_0(capsys) -> None:
     assert caught.value.code == 0
 
 
-def test_next_send_check_shows_the_usage_and_exits_1(capsys) -> None:
+def test_next_send_check_shows_the_usage_and_exits_1(capsys: pytest.CaptureFixture[str]) -> None:
     sys.argv = ["mailroom", "next-send", "check"]
     with pytest.raises(SystemExit) as caught:
         mailroom.commands.main()

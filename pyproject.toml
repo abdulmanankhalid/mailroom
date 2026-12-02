@@ -10,9 +10,13 @@ mailroom = "mailroom.commands:main"
 
 [dependency-groups]
 dev = [
+    "pyright>=1.1.414",
     "pytest>=9.2.0",
 ]
 
 [build-system]
 requires = ["uv_build>=0.10.3,<0.11.0"]
 build-backend = "uv_build"
+
+[tool.pyright]
+reportMissingParameterType = "error"

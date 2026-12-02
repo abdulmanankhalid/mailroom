@@ -14,6 +14,7 @@
 - Never read today's date inside the logic. Pass the run date in. Only the command line may read today's date.
 - One module per job. Only the commands module prints.
 - Every function has type hints, and pyright must be clean. Run it with `uv run pyright`.
+- Pass Subscriber and Issue objects around, never raw rows or raw text.
 - When something breaks, show me the full error before changing anything.
 
 ## How I learn

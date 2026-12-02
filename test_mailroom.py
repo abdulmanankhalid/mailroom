@@ -2,11 +2,15 @@ import asyncio
 import json
 import sys
 import time
+from collections.abc import Mapping
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 import httpx
 import pytest
+import resend
+from resend.http_client import HTTPClient
 
 import mailroom
 import mailroom.commands
@@ -927,3 +931,153 @@ def test_send_reports_each_failed_email_with_its_number_and_address() -> None:
     results: list[mailroom.Sent | None] = [mailroom.Sent(200, "email-1"), mailroom.Sent(422, "", "Missing: subject")]
     lines = mailroom.commands.failure_lines(mailroom.Plan(SEND_DATE, entries), results)
     assert lines == ["email 2, b@example.com: status code 422, Missing: subject"]
+
+
+KEY = "issue-01/ayesha.khan@example.com"
+ENTRY = mailroom.Entry("ayesha.khan@example.com", "Your AI agent, built and run for you", "Hi Ayesha,\n")
+ANSWER_409 = (
+    "This idempotency key has been used with this HTTP method and endpoint within the last 24 hours, "
+    "but the request body was modified and doesn't match the original request."
+)
+MESSAGES = {
+    "500": "Server error",
+    "503": "Server is busy",
+    "429": "Too many requests",
+    "422": "Missing: subject",
+    "409": ANSWER_409,
+    "401": "Missing API key",
+}
+
+
+class FakeResend(HTTPClient):
+    def __init__(self, answers: list[str]) -> None:
+        self.answers = answers
+        self.urls: list[str] = []
+        self.headers: list[Mapping[str, str]] = []
+
+    def request(
+        self,
+        method: str,
+        url: str,
+        headers: Mapping[str, str],
+        json: dict[str, object] | list[object] | None = None,
+        files: dict[str, Any] | None = None,
+        data: dict[str, str] | None = None,
+    ) -> tuple[bytes, int, Mapping[str, str]]:
+        self.urls.append(url)
+        self.headers.append(headers)
+        answer = self.answers[len(self.urls) - 1]
+        if answer == "no connection" or answer == "timed out":
+            raise RuntimeError("Request failed: " + answer)
+        body: dict[str, str] = {"id": "email-1"}
+        if answer != "200":
+            body = {"message": MESSAGES[answer]}
+        return (to_json(body).encode("utf-8"), int(answer), {"content-type": "application/json"})
+
+
+def to_json(body: dict[str, str]) -> str:
+    return json.dumps(body)
+
+
+def fake_resend(monkeypatch: pytest.MonkeyPatch, answers: list[str], url: str = "http://localhost:4000") -> FakeResend:
+    fake = FakeResend(answers)
+    monkeypatch.setattr(resend, "default_http_client", fake)
+    monkeypatch.setattr(resend, "api_url", url)
+    monkeypatch.setattr(resend, "api_key", "re_practice")
+    return fake
+
+
+def test_the_idempotency_key_is_the_issue_file_name_and_the_recipient() -> None:
+    assert mailroom.idempotency_key("issues/issue-01.md", "ayesha.khan@example.com") == "issue-01/ayesha.khan@example.com"
+
+
+def test_send_with_resend_sends_the_idempotency_key_as_a_header(monkeypatch: pytest.MonkeyPatch) -> None:
+    record_waits(monkeypatch)
+    fake = fake_resend(monkeypatch, ["200"])
+    mailroom.send_entry_resend(ENTRY, KEY)
+    assert fake.headers[0]["Idempotency-Key"] == "issue-01/ayesha.khan@example.com"
+
+
+def test_send_with_resend_gives_back_the_status_code_and_the_id(monkeypatch: pytest.MonkeyPatch) -> None:
+    waits = record_waits(monkeypatch)
+    fake = fake_resend(monkeypatch, ["200"])
+    assert mailroom.send_entry_resend(ENTRY, KEY) == mailroom.Sent(200, "email-1")
+    assert len(fake.urls) == 1
+    assert waits == []
+
+
+def test_send_with_resend_retries_a_503_after_1_second(monkeypatch: pytest.MonkeyPatch) -> None:
+    waits = record_waits(monkeypatch)
+    fake = fake_resend(monkeypatch, ["503", "200"])
+    assert mailroom.send_entry_resend(ENTRY, KEY) == mailroom.Sent(200, "email-1")
+    assert len(fake.urls) == 2
+    assert waits == [1]
+
+
+def test_send_with_resend_tries_a_500_3_times_waiting_1_then_2_seconds(monkeypatch: pytest.MonkeyPatch) -> None:
+    waits = record_waits(monkeypatch)
+    fake = fake_resend(monkeypatch, ["500", "500", "500"])
+    assert mailroom.send_entry_resend(ENTRY, KEY) == mailroom.Sent(500, "", "Server error")
+    assert len(fake.urls) == 3
+    assert waits == [1, 2]
+
+
+def test_send_with_resend_retries_a_429_after_1_second(monkeypatch: pytest.MonkeyPatch) -> None:
+    waits = record_waits(monkeypatch)
+    fake = fake_resend(monkeypatch, ["429", "200"])
+    assert mailroom.send_entry_resend(ENTRY, KEY) == mailroom.Sent(200, "email-1")
+    assert len(fake.urls) == 2
+    assert waits == [1]
+
+
+def test_send_with_resend_never_retries_a_422(monkeypatch: pytest.MonkeyPatch) -> None:
+    waits = record_waits(monkeypatch)
+    fake = fake_resend(monkeypatch, ["422", "200"])
+    assert mailroom.send_entry_resend(ENTRY, KEY) == mailroom.Sent(422, "", "Missing: subject")
+    assert len(fake.urls) == 1
+    assert waits == []
+
+
+def test_send_with_resend_never_retries_a_409(monkeypatch: pytest.MonkeyPatch) -> None:
+    waits = record_waits(monkeypatch)
+    fake = fake_resend(monkeypatch, ["409", "200"])
+    assert mailroom.send_entry_resend(ENTRY, KEY) == mailroom.Sent(409, "", ANSWER_409)
+    assert len(fake.urls) == 1
+    assert waits == []
+
+
+def test_send_with_resend_never_retries_a_401(monkeypatch: pytest.MonkeyPatch) -> None:
+    waits = record_waits(monkeypatch)
+    fake = fake_resend(monkeypatch, ["401", "200"])
+    assert mailroom.send_entry_resend(ENTRY, KEY) == mailroom.Sent(401, "", "Missing API key")
+    assert len(fake.urls) == 1
+    assert waits == []
+
+
+def test_send_with_resend_tries_3_times_when_there_is_no_connection(monkeypatch: pytest.MonkeyPatch) -> None:
+    waits = record_waits(monkeypatch)
+    fake = fake_resend(monkeypatch, ["no connection", "no connection", "no connection"])
+    assert mailroom.send_entry_resend(ENTRY, KEY) == mailroom.Sent(500, "", "Request failed: no connection")
+    assert len(fake.urls) == 3
+    assert waits == [1, 2]
+
+
+def test_send_with_resend_tries_3_times_when_it_times_out(monkeypatch: pytest.MonkeyPatch) -> None:
+    waits = record_waits(monkeypatch)
+    fake = fake_resend(monkeypatch, ["timed out", "timed out", "timed out"])
+    assert mailroom.send_entry_resend(ENTRY, KEY) == mailroom.Sent(500, "", "Request failed: timed out")
+    assert len(fake.urls) == 3
+    assert waits == [1, 2]
+
+
+def test_send_with_resend_refuses_a_recipient_not_at_example_com_or_resend_dev(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = fake_resend(monkeypatch, ["200"])
+    entry = mailroom.Entry("sara.ali@gmail.com", "Your AI agent, built and run for you", "Hi Sara,\n")
+    assert mailroom.send_entry_resend(entry, "issue-01/sara.ali@gmail.com") is None
+    assert fake.urls == []
+
+
+def test_send_with_resend_refuses_an_address_that_is_not_localhost(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = fake_resend(monkeypatch, ["200"], "https://api.resend.com")
+    assert mailroom.send_entry_resend(ENTRY, KEY) is None
+    assert fake.urls == []

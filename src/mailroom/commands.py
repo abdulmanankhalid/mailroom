@@ -1,6 +1,7 @@
 import argparse
 import os
 import sys
+import time
 from datetime import date
 from pathlib import Path
 
@@ -8,8 +9,8 @@ import httpx
 
 from mailroom.checks import check_issue
 from mailroom.issue import Issue, fill_placeholders, read_issue
-from mailroom.mailer import address_of, email_status, make_client, refusal, send_email
-from mailroom.plan import make_plan, write_plan
+from mailroom.mailer import Sent, address_of, email_status, make_client, refusal, send_email, send_plan, send_plan_at_once
+from mailroom.plan import Plan, make_plan, write_plan
 from mailroom.subscribers import Problem, Report, count_all, count_group, count_recent, has_right_columns, is_utf_8, next_send, read_subscribers
 
 
@@ -114,14 +115,70 @@ def checked_issue_or_stop(path: str) -> Issue:
     return issue
 
 
+def time_line(count: int, seconds: float) -> str:
+    return "Sent " + str(count) + " emails in " + str(round(seconds, 1)) + " seconds"
+
+
+def failure_lines(plan: Plan, results: list[Sent | None]) -> list[str]:
+    lines: list[str] = []
+    for index in range(len(plan.entries)):
+        entry = plan.entries[index]
+        result = results[index]
+        start = "email " + str(index + 1) + ", " + entry.to + ": "
+        if result is None:
+            lines.append(start + "refused")
+        elif result.id == "":
+            lines.append(start + "status code " + str(result.status_code) + ", " + result.message)
+    return lines
+
+
+def say_too_slow(address: str) -> None:
+    print("Cannot reach " + address + ": the server did not answer in time.")
+    print("It may have sent the email. Check the inbox at " + address + "/emails before you send again.")
+    sys.exit(2)
+
+
+def say_not_running(address: str) -> None:
+    print("Cannot reach " + address + ": the practice server is not running.")
+    print("Start it with: uv run python practice_server.py")
+    sys.exit(2)
+
+
+def send_whole_plan(plan: Plan, latency: float, at_once: int | None) -> None:
+    environment = dict(os.environ)
+    address = server_address(environment)
+    key = api_key(environment)
+    start = time.perf_counter()
+    try:
+        if at_once is None:
+            results = send_plan(make_client(address, key), plan, latency)
+        else:
+            results = send_plan_at_once(address, key, plan, latency, at_once)
+    except httpx.TimeoutException:
+        say_too_slow(address)
+        return
+    except httpx.TransportError:
+        say_not_running(address)
+        return
+    seconds = time.perf_counter() - start
+    lines = failure_lines(plan, results)
+    for line in lines:
+        print(line)
+    print(time_line(len(plan.entries) - len(lines), seconds))
+    if lines != []:
+        sys.exit(1)
+
+
 def run_send() -> None:
     parser = make_parser()
     parser.add_argument("issue")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--latency", type=float, default=0.0)
+    parser.add_argument("--at-once", type=int)
     args = parser.parse_args()
     issue = checked_issue_or_stop(args.issue)
-    if not args.dry_run:
-        print("Only --dry-run is ready: mailroom send <issue> --dry-run")
+    if args.at_once is not None and args.at_once < 1:
+        print("--at-once must be 1 or more")
         sys.exit(1)
     run_date = args.run_date.isoformat()
     report = read_or_stop("data/subscribers.csv", run_date)
@@ -129,6 +186,9 @@ def run_send() -> None:
         print_problems(report.problems)
         sys.exit(1)
     plan = make_plan(issue, report.subscribers, run_date)
+    if not args.dry_run:
+        send_whole_plan(plan, args.latency, args.at_once)
+        return
     write_plan(plan, "outbox/plan.json")
     print("Wrote outbox/plan.json:", len(plan.entries), "emails for", run_date)
 
@@ -169,13 +229,9 @@ def send_one(client: httpx.Client, issue_path: str, to: str) -> None:
             sys.exit(1)
         print("status:", lookup.last_event)
     except httpx.TimeoutException:
-        print("Cannot reach " + address + ": the server did not answer in time.")
-        print("It may have sent the email. Check the inbox at " + address + "/emails before you send again.")
-        sys.exit(2)
+        say_too_slow(address)
     except httpx.TransportError:
-        print("Cannot reach " + address + ": the practice server is not running.")
-        print("Start it with: uv run python practice_server.py")
-        sys.exit(2)
+        say_not_running(address)
 
 
 def run_send_one() -> None:

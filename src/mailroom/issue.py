@@ -55,5 +55,22 @@ class Issue:
         return Issue(self.text.replace("{{first_name}}", first_name))
 
 
+COMPANY_ADDRESS = "Office 12, Blue Area, Islamabad 44000"
+UNSUBSCRIBE_URL = "https://quaror.example/unsubscribe"
+
+
+def fill_placeholders(issue: Issue, first_name: str) -> Issue:
+    text = issue.personalize(first_name).text
+    text = text.replace("{{company_address}}", COMPANY_ADDRESS)
+    text = text.replace("{{unsubscribe_url}}", UNSUBSCRIBE_URL)
+    return Issue(text)
+
+
+def subject_text(issue: Issue) -> str:
+    if issue.subject is None:
+        return ""
+    return issue.subject
+
+
 def read_issue(path: str) -> Issue:
     return Issue(Path(path).read_text(encoding="utf-8"))

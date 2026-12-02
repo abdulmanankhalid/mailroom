@@ -1,10 +1,15 @@
 import argparse
+import os
 import sys
 from datetime import date
 from pathlib import Path
 
+import httpx
+
 from mailroom.checks import check_issue
-from mailroom.issue import read_issue
+from mailroom.issue import Issue, fill_placeholders, read_issue
+from mailroom.mailer import address_of, email_status, make_client, refusal, send_email
+from mailroom.plan import make_plan, write_plan
 from mailroom.subscribers import Problem, Report, count_all, count_group, count_recent, has_right_columns, is_utf_8, next_send, read_subscribers
 
 
@@ -96,8 +101,81 @@ def run_import() -> None:
     sys.exit(0)
 
 
+def checked_issue_or_stop(path: str) -> Issue:
+    if not Path(path).is_file():
+        print("File not found:", path)
+        sys.exit(2)
+    issue = read_issue(path)
+    problems = check_issue(issue)
+    if problems != []:
+        for problem in problems:
+            print(problem_line(problem))
+        sys.exit(1)
+    return issue
+
+
+def run_send() -> None:
+    parser = make_parser()
+    parser.add_argument("issue")
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args()
+    issue = checked_issue_or_stop(args.issue)
+    if not args.dry_run:
+        print("Only --dry-run is ready: mailroom send <issue> --dry-run")
+        sys.exit(1)
+    run_date = args.run_date.isoformat()
+    report = read_or_stop("data/subscribers.csv", run_date)
+    if report.problems != []:
+        print_problems(report.problems)
+        sys.exit(1)
+    plan = make_plan(issue, report.subscribers, run_date)
+    write_plan(plan, "outbox/plan.json")
+    print("Wrote outbox/plan.json:", len(plan.entries), "emails for", run_date)
+
+
+def server_address(environment: dict[str, str]) -> str:
+    return environment.get("RESEND_API_URL", "http://localhost:4000")
+
+
+def api_key(environment: dict[str, str]) -> str:
+    return environment.get("RESEND_API_KEY", "re_practice")
+
+
+def send_one(client: httpx.Client, issue_path: str, to: str) -> None:
+    issue = checked_issue_or_stop(issue_path)
+    address = address_of(client)
+    reason = refusal(address, to)
+    if reason != "":
+        print("Refusing to send: " + reason)
+        sys.exit(2)
+    try:
+        sent = send_email(client, to, fill_placeholders(issue, "there"))
+        if sent is None:
+            sys.exit(2)
+        print("status code:", sent.status_code)
+        if sent.id == "":
+            print(sent.message)
+            sys.exit(1)
+        print("id:", sent.id)
+        print("status:", email_status(client, sent.id))
+    except httpx.TransportError:
+        print("Cannot reach " + address + ": is the practice server running?")
+        sys.exit(2)
+
+
+def run_send_one() -> None:
+    parser = make_parser()
+    parser.add_argument("issue")
+    parser.add_argument("--to", required=True)
+    args = parser.parse_args()
+    environment = dict(os.environ)
+    client = make_client(server_address(environment), api_key(environment))
+    send_one(client, args.issue, args.to)
+
+
 def is_command(word: str) -> bool:
-    return word == "subscribers" or word == "next-send" or word == "check" or word == "import"
+    commands = ["subscribers", "next-send", "check", "import", "send", "send-one"]
+    return word in commands
 
 
 def show_usage(code: int) -> None:
@@ -121,3 +199,7 @@ def main() -> None:
         run_next_send()
     if commands[0] == "import":
         run_import()
+    if commands[0] == "send":
+        run_send()
+    if commands[0] == "send-one":
+        run_send_one()

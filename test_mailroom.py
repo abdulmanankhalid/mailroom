@@ -1,5 +1,6 @@
 import json
 import sys
+import time
 from datetime import date
 from pathlib import Path
 
@@ -628,12 +629,23 @@ def server_not_running(request: httpx.Request) -> httpx.Response:
     raise httpx.ConnectError("Connection refused", request=request)
 
 
+def record_waits(monkeypatch: pytest.MonkeyPatch) -> list[float]:
+    waits: list[float] = []
+
+    def fake_sleep(seconds: float) -> None:
+        waits.append(seconds)
+
+    monkeypatch.setattr(time, "sleep", fake_sleep)
+    return waits
+
+
 def server_says_no(request: httpx.Request) -> httpx.Response:
     SEEN.append(request)
     return httpx.Response(401, text="API key is invalid")
 
 
-def test_send_one_when_the_server_is_not_running_says_how_to_start_it_and_exits_2(capsys: pytest.CaptureFixture[str]) -> None:
+def test_send_one_when_the_server_is_not_running_says_how_to_start_it_and_exits_2(capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch) -> None:
+    record_waits(monkeypatch)
     SEEN.clear()
     client = mailroom.make_client("http://localhost:4000", "re_practice", httpx.MockTransport(server_not_running))
     with pytest.raises(SystemExit) as caught:
@@ -814,9 +826,19 @@ def test_send_one_never_retries_a_timeout() -> None:
     assert len(SEEN) == 1
 
 
-def test_send_one_when_the_server_is_not_running_tries_3_times() -> None:
+def test_send_one_when_the_server_is_not_running_tries_3_times(monkeypatch: pytest.MonkeyPatch) -> None:
+    record_waits(monkeypatch)
     SEEN.clear()
     client = mailroom.make_client("http://localhost:4000", "re_practice", httpx.MockTransport(server_not_running))
     with pytest.raises(SystemExit):
         mailroom.commands.send_one(client, "issues/issue-01.md", "delivered@resend.dev")
     assert len(SEEN) == 3
+
+
+def test_send_one_when_the_server_is_not_running_waits_1_second_between_tries(monkeypatch: pytest.MonkeyPatch) -> None:
+    waits = record_waits(monkeypatch)
+    SEEN.clear()
+    client = mailroom.make_client("http://localhost:4000", "re_practice", httpx.MockTransport(server_not_running))
+    with pytest.raises(SystemExit):
+        mailroom.commands.send_one(client, "issues/issue-01.md", "delivered@resend.dev")
+    assert waits == [1, 1]

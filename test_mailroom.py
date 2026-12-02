@@ -25,27 +25,27 @@ def subscriber_who_joined(joined_on: str) -> mailroom.Subscriber:
 
 
 def test_there_are_24_subscribers_in_total() -> None:
-    subscribers = mailroom.read_subscribers(FILE)
+    subscribers = mailroom.read_subscribers(FILE, "2026-11-20").subscribers
     assert mailroom.count_all(subscribers) == 24
 
 
 def test_small_business_has_8_subscribers() -> None:
-    subscribers = mailroom.read_subscribers(FILE)
+    subscribers = mailroom.read_subscribers(FILE, "2026-11-20").subscribers
     assert mailroom.count_group(subscribers, "small-business") == 8
 
 
 def test_online_stores_has_8_subscribers() -> None:
-    subscribers = mailroom.read_subscribers(FILE)
+    subscribers = mailroom.read_subscribers(FILE, "2026-11-20").subscribers
     assert mailroom.count_group(subscribers, "online-stores") == 8
 
 
 def test_agencies_has_8_subscribers() -> None:
-    subscribers = mailroom.read_subscribers(FILE)
+    subscribers = mailroom.read_subscribers(FILE, "2026-11-20").subscribers
     assert mailroom.count_group(subscribers, "agencies") == 8
 
 
 def test_7_subscribers_joined_in_the_last_30_days() -> None:
-    subscribers = mailroom.read_subscribers(FILE)
+    subscribers = mailroom.read_subscribers(FILE, "2026-11-20").subscribers
     assert mailroom.count_recent(subscribers, 30, "2026-11-20") == 7
 
 
@@ -248,7 +248,7 @@ def test_subscribers_since_negative_days_counts_0(capsys: pytest.CaptureFixture[
 def test_subscribers_since_days_without_a_run_date_uses_today(capsys: pytest.CaptureFixture[str]) -> None:
     sys.argv = ["mailroom", "subscribers", "--since-days", "30"]
     mailroom.commands.main()
-    count = mailroom.count_recent(mailroom.read_subscribers(FILE), 30, date.today().isoformat())
+    count = mailroom.count_recent(mailroom.read_subscribers(FILE, date.today().isoformat()).subscribers, 30, date.today().isoformat())
     assert capsys.readouterr().out == "Joined in the last 30 days: " + str(count) + "\n"
 
 
@@ -334,7 +334,7 @@ def test_next_send_check_shows_the_usage_and_exits_1(capsys: pytest.CaptureFixtu
 
 
 def test_the_30_day_count_takes_the_run_date_as_text() -> None:
-    subscribers = mailroom.read_subscribers(FILE)
+    subscribers = mailroom.read_subscribers(FILE, "2026-11-20").subscribers
     assert mailroom.count_recent(subscribers, 30, "2026-11-20") == 7
 
 
@@ -363,16 +363,29 @@ def test_one_http_link_is_one_problem() -> None:
 NEW_SIGNUPS = "data/new-signups.csv"
 
 
-def test_importing_new_signups_accepts_maria_ines() -> None:
-    signups = mailroom.read_signups(NEW_SIGNUPS, "2026-12-02")
-    accepted = [signup.first_name for signup in signups if signup.subscriber is not None]
-    assert accepted == ["Maria", "Ines"]
+def test_new_signups_gives_2_good_subscribers_maria_and_ines() -> None:
+    report = mailroom.read_subscribers(NEW_SIGNUPS, "2026-12-02")
+    assert [subscriber.first_name for subscriber in report.subscribers] == ["Maria", "Ines"]
 
 
-def test_importing_new_signups_rejects_omar_lena_kofi_hana_sara_tom() -> None:
-    signups = mailroom.read_signups(NEW_SIGNUPS, "2026-12-02")
-    rejected = [signup.first_name for signup in signups if signup.subscriber is None]
-    assert rejected == ["Omar", "Lena", "Kofi", "Hana", "Sara", "Tom"]
+def test_new_signups_gives_6_problems_each_with_its_row_and_field() -> None:
+    report = mailroom.read_subscribers(NEW_SIGNUPS, "2026-12-02")
+    assert report.problems == [
+        mailroom.Problem(3, "email", "is not an email address"),
+        mailroom.Problem(4, "consent", "is empty"),
+        mailroom.Problem(5, "group", "is not small-business, online-stores or agencies"),
+        mailroom.Problem(6, "joined_on", "is not a YYYY-MM-DD date"),
+        mailroom.Problem(7, "email", "is not at example.com"),
+        mailroom.Problem(8, "joined_on", "is after the run date"),
+    ]
+
+
+def test_a_row_with_two_problems_reports_both() -> None:
+    report = mailroom.read_subscribers("test_data/two-problems-in-one-row.csv", "2026-12-02")
+    assert report.problems == [
+        mailroom.Problem(2, "group", "is not small-business, online-stores or agencies"),
+        mailroom.Problem(2, "consent", "is empty"),
+    ]
 
 
 def test_an_email_not_at_example_com_breaks_our_rules() -> None:
@@ -385,24 +398,42 @@ def test_joining_after_the_run_date_breaks_our_rules() -> None:
     assert not mailroom.follows_our_rules(subscriber, "2026-12-02")
 
 
-def test_import_prints_one_line_per_row_and_exits_0(capsys: pytest.CaptureFixture[str]) -> None:
+def test_import_prints_accepted_then_every_problem_and_exits_1(capsys: pytest.CaptureFixture[str]) -> None:
     sys.argv = ["mailroom", "import", NEW_SIGNUPS, "--run-date", "2026-11-20"]
     with pytest.raises(SystemExit) as caught:
         mailroom.commands.main()
-    assert capsys.readouterr().out == "accepted Maria\nrejected Omar\nrejected Lena\nrejected Kofi\nrejected Hana\nrejected Sara\nrejected Tom\naccepted Ines\n"
-    assert caught.value.code == 0
+    assert capsys.readouterr().out == (
+        "accepted Maria\n"
+        "accepted Ines\n"
+        "row 3, email: is not an email address\n"
+        "row 4, consent: is empty\n"
+        "row 5, group: is not small-business, online-stores or agencies\n"
+        "row 6, joined_on: is not a YYYY-MM-DD date\n"
+        "row 7, email: is not at example.com\n"
+        "row 8, joined_on: is after the run date\n"
+    )
+    assert caught.value.code == 1
 
 
 def test_import_leaves_the_subscribers_file_as_it_was() -> None:
     sys.argv = ["mailroom", "import", NEW_SIGNUPS, "--run-date", "2026-11-20"]
     with pytest.raises(SystemExit):
         mailroom.commands.main()
-    assert mailroom.count_all(mailroom.read_subscribers(FILE)) == 24
+    assert mailroom.count_all(mailroom.read_subscribers(FILE, "2026-11-20").subscribers) == 24
 
 
-def test_import_says_file_not_found_and_exits_1(capsys: pytest.CaptureFixture[str]) -> None:
+def test_import_says_file_not_found_and_exits_2(capsys: pytest.CaptureFixture[str]) -> None:
     sys.argv = ["mailroom", "import", "data/nope.csv"]
     with pytest.raises(SystemExit) as caught:
         mailroom.commands.main()
     assert capsys.readouterr().out == "File not found: data/nope.csv\n"
-    assert caught.value.code == 1
+    assert caught.value.code == 2
+
+
+def test_import_with_wrong_columns_says_so_and_exits_2(capsys: pytest.CaptureFixture[str]) -> None:
+    sys.argv = ["mailroom", "import", "test_data/wrong-columns.csv"]
+    with pytest.raises(SystemExit) as caught:
+        mailroom.commands.main()
+    expected = "Wrong columns in test_data/wrong-columns.csv: need first_name, last_name, email, group, joined_on, consent\n"
+    assert capsys.readouterr().out == expected
+    assert caught.value.code == 2

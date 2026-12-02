@@ -10,8 +10,11 @@ import httpx
 from mailroom.checks import check_issue
 from mailroom.issue import Issue, fill_placeholders, read_issue
 from mailroom.mailer import Sent, address_of, email_status, make_client, refusal, send_email, send_plan, send_plan_at_once
+from mailroom.outbox import count_sent_to_group, failed_records, make_records, read_sent, write_sent
 from mailroom.plan import Plan, make_plan, write_plan
 from mailroom.subscribers import Problem, Report, count_all, count_group, count_recent, has_right_columns, is_utf_8, next_send, read_subscribers
+
+SENT_FILE = "outbox/sent.json"
 
 
 def problem_line(problem: str) -> str:
@@ -161,6 +164,7 @@ def send_whole_plan(plan: Plan, latency: float, at_once: int | None) -> None:
         say_not_running(address)
         return
     seconds = time.perf_counter() - start
+    write_sent(make_records(plan, results), SENT_FILE)
     lines = failure_lines(plan, results)
     for line in lines:
         print(line)
@@ -244,8 +248,29 @@ def run_send_one() -> None:
     send_one(client, args.issue, args.to)
 
 
+def run_report() -> None:
+    args = make_parser().parse_args()
+    if not Path(SENT_FILE).is_file():
+        print("File not found: " + SENT_FILE + ". Run mailroom send first.")
+        sys.exit(2)
+    report = read_or_stop("data/subscribers.csv", args.run_date.isoformat())
+    if report.problems != []:
+        print_problems(report.problems)
+        sys.exit(1)
+    records = read_sent(SENT_FILE)
+    for group in ["small-business", "online-stores", "agencies"]:
+        print(group + ":", count_sent_to_group(records, report.subscribers, group))
+    failures = failed_records(records)
+    if failures == []:
+        print("No failures")
+        return
+    for record in failures:
+        print("failed, " + record.recipient + ": " + record.status)
+    sys.exit(1)
+
+
 def is_command(word: str) -> bool:
-    commands = ["subscribers", "next-send", "check", "import", "send", "send-one"]
+    commands = ["subscribers", "next-send", "check", "import", "send", "send-one", "report"]
     return word in commands
 
 
@@ -274,3 +299,5 @@ def main() -> None:
         run_send()
     if commands[0] == "send-one":
         run_send_one()
+    if commands[0] == "report":
+        run_report()

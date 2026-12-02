@@ -6,6 +6,7 @@
 - Use uv for everything.
 - Never use a real person's email address. Use @example.com, and @resend.dev for practice sends.
 - Commit and push after every step.
+- Every change goes on a branch and arrives as a pull request.
 - Before any send, show me the issue and the number of recipients, and wait for my yes.
 - Behaviors first. I give the expected answers, you write them as tests, show them failing, then write the code.
 - The checks are now tests, in test_mailroom.py: one test per behavior, each named for the behavior it checks. Run them with `uv run pytest`.

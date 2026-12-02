@@ -5,7 +5,7 @@ from pathlib import Path
 
 from mailroom.checks import check_issue
 from mailroom.issue import read_issue
-from mailroom.subscribers import Problem, Report, count_all, count_group, count_recent, has_right_columns, next_send, read_subscribers
+from mailroom.subscribers import Problem, Report, count_all, count_group, count_recent, has_right_columns, is_utf_8, next_send, read_subscribers
 
 
 def problem_line(problem: str) -> str:
@@ -41,6 +41,9 @@ def make_parser() -> argparse.ArgumentParser:
 def read_or_stop(path: str, run_date: str) -> Report:
     if not Path(path).is_file():
         print("File not found:", path)
+        sys.exit(2)
+    if not is_utf_8(path):
+        print("Cannot read " + path + ": save it as UTF-8")
         sys.exit(2)
     if not has_right_columns(path):
         print("Wrong columns in " + path + ": need first_name, last_name, email, group, joined_on, consent")

@@ -90,6 +90,14 @@ def follows_our_rules(subscriber: Subscriber, run_date: str) -> bool:
     return rule_problems(subscriber, 0, run_date) == []
 
 
+def is_utf_8(path: str) -> bool:
+    try:
+        Path(path).read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        return False
+    return True
+
+
 def has_right_columns(path: str) -> bool:
     first_line = Path(path).read_text(encoding="utf-8").split("\n")[0]
     columns = first_line.strip().split(",")

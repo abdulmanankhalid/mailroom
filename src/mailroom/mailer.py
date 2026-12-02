@@ -1,8 +1,11 @@
 import asyncio
 import time
 from dataclasses import dataclass
+from pathlib import Path
 
 import httpx
+import resend
+from resend.exceptions import ResendError
 
 from mailroom.issue import Issue, subject_text
 from mailroom.plan import Entry, Plan
@@ -139,3 +142,33 @@ def email_status(client: httpx.Client, email_id: str) -> Lookup:
         return Lookup(response.status_code, "", server_message(response))
     body: dict[str, object] = response.json()
     return Lookup(response.status_code, str(body.get("last_event", "")))
+
+
+def idempotency_key(issue_path: str, to: str) -> str:
+    return Path(issue_path).stem + "/" + to
+
+
+def can_succeed_later(status_code: int) -> bool:
+    return status_code == 429 or status_code >= 500
+
+
+def post_email_resend(entry: Entry, key: str) -> Sent:
+    email: resend.Emails.SendParams = {"from": SENDER, "to": entry.to, "subject": entry.subject, "text": entry.text}
+    options: resend.Emails.SendOptions = {"idempotency_key": key}
+    try:
+        answer = resend.Emails.send(email, options)
+    except ResendError as error:
+        return Sent(int(error.code), "", error.message)
+    return Sent(200, answer["id"])
+
+
+def send_entry_resend(entry: Entry, key: str) -> Sent | None:
+    if refusal(resend.api_url, entry.to) != "":
+        return None
+    sent = post_email_resend(entry, key)
+    for try_number in range(1, TRIES):
+        if not can_succeed_later(sent.status_code):
+            return sent
+        time.sleep(try_number)
+        sent = post_email_resend(entry, key)
+    return sent

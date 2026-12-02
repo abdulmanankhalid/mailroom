@@ -842,3 +842,39 @@ def test_send_one_when_the_server_is_not_running_waits_1_second_between_tries(mo
     with pytest.raises(SystemExit):
         mailroom.commands.send_one(client, "issues/issue-01.md", "delivered@resend.dev")
     assert waits == [1, 1]
+
+
+def to_of(request: httpx.Request) -> str:
+    return json.loads(request.content)["to"]
+
+
+def test_send_plan_sends_every_entry_one_by_one_in_the_plan_order(monkeypatch: pytest.MonkeyPatch) -> None:
+    record_waits(monkeypatch)
+    plan = plan_for_issue_01()
+    client = practice_client("http://localhost:4000")
+    mailroom.send_plan(client, plan, 0.3)
+    assert [to_of(request) for request in SEEN] == [entry.to for entry in plan.entries]
+
+
+def test_send_plan_sends_each_entry_with_its_own_subject_and_text(monkeypatch: pytest.MonkeyPatch) -> None:
+    record_waits(monkeypatch)
+    first = plan_for_issue_01().entries[0]
+    client = practice_client("http://localhost:4000")
+    mailroom.send_plan(client, plan_for_issue_01(), 0.3)
+    assert sent_body() == {"from": "onboarding@resend.dev", "to": first.to, "subject": first.subject, "text": first.text}
+
+
+def test_send_plan_waits_the_latency_before_each_request(monkeypatch: pytest.MonkeyPatch) -> None:
+    events: list[str] = []
+
+    def fake_sleep(seconds: float) -> None:
+        events.append("wait " + str(seconds))
+
+    def server(request: httpx.Request) -> httpx.Response:
+        events.append("request")
+        return httpx.Response(200, json={"id": "email-1"})
+
+    monkeypatch.setattr(time, "sleep", fake_sleep)
+    client = mailroom.make_client("http://localhost:4000", "re_practice", httpx.MockTransport(server))
+    mailroom.send_plan(client, plan_for_issue_01(), 0.3)
+    assert events == ["wait 0.3", "request"] * 24

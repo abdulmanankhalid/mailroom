@@ -691,3 +691,113 @@ def test_send_one_when_the_email_id_is_unknown_says_so_and_exits_1(capsys: pytes
         mailroom.commands.send_one(client, "issues/issue-01.md", "delivered@resend.dev")
     assert capsys.readouterr().out == "status code: 200\nid: email-1\nUnknown email id: email-1\n"
     assert caught.value.code == 1
+
+
+def answer_without_an_id(request: httpx.Request) -> httpx.Response:
+    SEEN.append(request)
+    return httpx.Response(200, json={"object": "email"})
+
+
+def status_lookup_says_500(request: httpx.Request) -> httpx.Response:
+    SEEN.append(request)
+    if request.method == "POST":
+        return httpx.Response(200, json={"id": "email-1"})
+    return httpx.Response(500, json={"message": "Server broke"})
+
+
+def status_answer_without_last_event(request: httpx.Request) -> httpx.Response:
+    SEEN.append(request)
+    return httpx.Response(200, json={"id": "email-1"})
+
+
+def server_says_429(request: httpx.Request) -> httpx.Response:
+    SEEN.append(request)
+    return httpx.Response(429, json={"message": "Too many requests"})
+
+
+def server_says_500(request: httpx.Request) -> httpx.Response:
+    SEEN.append(request)
+    return httpx.Response(500, json={"message": "Server broke"})
+
+
+def server_too_slow(request: httpx.Request) -> httpx.Response:
+    SEEN.append(request)
+    raise httpx.ReadTimeout("timed out", request=request)
+
+
+def test_send_one_when_the_answer_has_no_id_says_so_and_exits_1(capsys: pytest.CaptureFixture[str]) -> None:
+    SEEN.clear()
+    client = mailroom.make_client("http://localhost:4000", "re_practice", httpx.MockTransport(answer_without_an_id))
+    with pytest.raises(SystemExit) as caught:
+        mailroom.commands.send_one(client, "issues/issue-01.md", "delivered@resend.dev")
+    assert capsys.readouterr().out == "status code: 200\nThe server's answer has no id\n"
+    assert caught.value.code == 1
+
+
+def test_send_one_when_the_status_lookup_says_500_says_it_failed_and_exits_1(capsys: pytest.CaptureFixture[str]) -> None:
+    SEEN.clear()
+    client = mailroom.make_client("http://localhost:4000", "re_practice", httpx.MockTransport(status_lookup_says_500))
+    with pytest.raises(SystemExit) as caught:
+        mailroom.commands.send_one(client, "issues/issue-01.md", "delivered@resend.dev")
+    assert capsys.readouterr().out == "status code: 200\nid: email-1\nStatus lookup failed: status code 500, Server broke\n"
+    assert caught.value.code == 1
+
+
+def test_send_one_never_retries_a_failed_status_lookup() -> None:
+    SEEN.clear()
+    client = mailroom.make_client("http://localhost:4000", "re_practice", httpx.MockTransport(status_lookup_says_500))
+    with pytest.raises(SystemExit):
+        mailroom.commands.send_one(client, "issues/issue-01.md", "delivered@resend.dev")
+    assert [request.method for request in SEEN] == ["POST", "GET"]
+
+
+def test_send_one_when_the_status_answer_has_no_last_event_says_the_lookup_failed_and_exits_1(capsys: pytest.CaptureFixture[str]) -> None:
+    SEEN.clear()
+    client = mailroom.make_client("http://localhost:4000", "re_practice", httpx.MockTransport(status_answer_without_last_event))
+    with pytest.raises(SystemExit) as caught:
+        mailroom.commands.send_one(client, "issues/issue-01.md", "delivered@resend.dev")
+    assert capsys.readouterr().out == "status code: 200\nid: email-1\nStatus lookup failed: the answer has no last_event\n"
+    assert caught.value.code == 1
+
+
+def test_send_one_when_the_server_says_429_prints_the_code_and_message_and_exits_1(capsys: pytest.CaptureFixture[str]) -> None:
+    SEEN.clear()
+    client = mailroom.make_client("http://localhost:4000", "re_practice", httpx.MockTransport(server_says_429))
+    with pytest.raises(SystemExit) as caught:
+        mailroom.commands.send_one(client, "issues/issue-01.md", "delivered@resend.dev")
+    assert capsys.readouterr().out == "status code: 429\nToo many requests\n"
+    assert caught.value.code == 1
+
+
+def test_send_one_never_retries_a_429() -> None:
+    SEEN.clear()
+    client = mailroom.make_client("http://localhost:4000", "re_practice", httpx.MockTransport(server_says_429))
+    with pytest.raises(SystemExit):
+        mailroom.commands.send_one(client, "issues/issue-01.md", "delivered@resend.dev")
+    assert len(SEEN) == 1
+
+
+def test_send_one_when_the_server_says_500_prints_the_code_and_message_and_exits_1(capsys: pytest.CaptureFixture[str]) -> None:
+    SEEN.clear()
+    client = mailroom.make_client("http://localhost:4000", "re_practice", httpx.MockTransport(server_says_500))
+    with pytest.raises(SystemExit) as caught:
+        mailroom.commands.send_one(client, "issues/issue-01.md", "delivered@resend.dev")
+    assert capsys.readouterr().out == "status code: 500\nServer broke\n"
+    assert caught.value.code == 1
+
+
+def test_send_one_never_retries_a_500() -> None:
+    SEEN.clear()
+    client = mailroom.make_client("http://localhost:4000", "re_practice", httpx.MockTransport(server_says_500))
+    with pytest.raises(SystemExit):
+        mailroom.commands.send_one(client, "issues/issue-01.md", "delivered@resend.dev")
+    assert len(SEEN) == 1
+
+
+def test_send_one_when_the_server_is_too_slow_says_so_and_exits_2(capsys: pytest.CaptureFixture[str]) -> None:
+    SEEN.clear()
+    client = mailroom.make_client("http://localhost:4000", "re_practice", httpx.MockTransport(server_too_slow))
+    with pytest.raises(SystemExit) as caught:
+        mailroom.commands.send_one(client, "issues/issue-01.md", "delivered@resend.dev")
+    assert capsys.readouterr().out == "Cannot reach http://localhost:4000: the server did not answer in time.\n"
+    assert caught.value.code == 2

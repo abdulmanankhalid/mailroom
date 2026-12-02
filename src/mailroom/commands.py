@@ -8,6 +8,7 @@ from pathlib import Path
 import httpx
 
 from mailroom.checks import check_issue
+from mailroom.guard import guard_problems, read_tool_call
 from mailroom.issue import Issue, fill_placeholders, read_issue
 from mailroom.mailer import Sent, address_of, email_status, make_client, refusal, send_email, send_plan, send_plan_at_once
 from mailroom.outbox import count_sent_to_group, failed_records, make_records, read_sent, write_sent
@@ -15,6 +16,7 @@ from mailroom.plan import Plan, make_plan, write_plan
 from mailroom.subscribers import Problem, Report, count_all, count_group, count_recent, has_right_columns, is_utf_8, next_send, read_subscribers
 
 SENT_FILE = "outbox/sent.json"
+SUBSCRIBERS_FILE = "data/subscribers.csv"
 
 
 def problem_line(problem: str) -> str:
@@ -72,8 +74,9 @@ def print_problems(problems: list[Problem]) -> None:
 def run_subscribers() -> None:
     parser = make_parser()
     parser.add_argument("--since-days", type=int)
+    parser.add_argument("--subscribers", default=SUBSCRIBERS_FILE)
     args = parser.parse_args()
-    report = read_or_stop("data/subscribers.csv", args.run_date.isoformat())
+    report = read_or_stop(args.subscribers, args.run_date.isoformat())
     if report.problems != []:
         print_problems(report.problems)
         sys.exit(1)
@@ -179,13 +182,14 @@ def run_send() -> None:
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--latency", type=float, default=0.0)
     parser.add_argument("--at-once", type=int)
+    parser.add_argument("--subscribers", default=SUBSCRIBERS_FILE)
     args = parser.parse_args()
     issue = checked_issue_or_stop(args.issue)
     if args.at_once is not None and args.at_once < 1:
         print("--at-once must be 1 or more")
         sys.exit(1)
     run_date = args.run_date.isoformat()
-    report = read_or_stop("data/subscribers.csv", run_date)
+    report = read_or_stop(args.subscribers, run_date)
     if report.problems != []:
         print_problems(report.problems)
         sys.exit(1)
@@ -249,11 +253,13 @@ def run_send_one() -> None:
 
 
 def run_report() -> None:
-    args = make_parser().parse_args()
+    parser = make_parser()
+    parser.add_argument("--subscribers", default=SUBSCRIBERS_FILE)
+    args = parser.parse_args()
     if not Path(SENT_FILE).is_file():
         print("File not found: " + SENT_FILE + ". Run mailroom send first.")
         sys.exit(2)
-    report = read_or_stop("data/subscribers.csv", args.run_date.isoformat())
+    report = read_or_stop(args.subscribers, args.run_date.isoformat())
     if report.problems != []:
         print_problems(report.problems)
         sys.exit(1)
@@ -269,8 +275,25 @@ def run_report() -> None:
     sys.exit(1)
 
 
+def guard(text: str) -> None:
+    call = read_tool_call(text)
+    if call is None:
+        print("Cannot read the tool call: it is not JSON", file=sys.stderr)
+        sys.exit(2)
+    problems = guard_problems(call)
+    for problem in problems:
+        print("Refusing to send: " + problem, file=sys.stderr)
+    if problems != []:
+        sys.exit(2)
+    sys.exit(0)
+
+
+def run_guard() -> None:
+    guard(sys.stdin.read())
+
+
 def is_command(word: str) -> bool:
-    commands = ["subscribers", "next-send", "check", "import", "send", "send-one", "report"]
+    commands = ["subscribers", "next-send", "check", "import", "send", "send-one", "report", "guard"]
     return word in commands
 
 
@@ -301,3 +324,5 @@ def main() -> None:
         run_send_one()
     if commands[0] == "report":
         run_report()
+    if commands[0] == "guard":
+        run_guard()

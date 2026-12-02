@@ -17,6 +17,8 @@ uv sync
 
 Every command runs with `uv run mailroom ...`. Commands that care about the date take `--run-date YYYY-MM-DD`. Without it they use today.
 
+`subscribers`, `send` and `report` read `data/subscribers.csv`. Give `--subscribers PATH` to read another file.
+
 ### `subscribers`: count who is on the list
 
 Reads `data/subscribers.csv`.
@@ -95,6 +97,19 @@ It prints the status code, the email's id, and its status, such as `delivered`.
 ### `report`: what happened in the last send
 
 Reads `outbox/sent.json`. Prints how many emails each group got, then `No failures` or one line per failure.
+
+### `guard`: stop Claude Code from emailing a real person
+
+A Claude Code hook runs `mailroom guard` and hands it the tool call as JSON on standard input. For the tools `send-email` and `send-batch-emails`, the guard checks every `to`, `cc` and `bcc` address. Each one must be at `@example.com` or `@resend.dev`.
+
+- If any address fails, it prints why on standard error and exits `2`, which tells Claude Code to block the call.
+- If the input is not JSON, it blocks the call too.
+- Anything else exits `0`.
+
+```text
+> echo '{"tool_name": "mcp__resend__send-email", "tool_input": {"to": "sara.ali@gmail.com"}}' | uv run mailroom guard
+Refusing to send: sara.ali@gmail.com is not at @example.com or @resend.dev
+```
 
 ## The practice mail server
 

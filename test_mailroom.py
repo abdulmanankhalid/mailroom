@@ -347,3 +347,18 @@ def test_personalize_leaves_the_original_issue_as_it_was() -> None:
 def test_one_http_link_is_one_problem() -> None:
     issue_text = TOP + GREETING + HTTP_LINK + SIGN_OFF + FOOTER
     assert mailroom.check_issue(mailroom.Issue(issue_text)) == ["not exactly one link"]
+
+
+NEW_SIGNUPS = "data/new-signups.csv"
+
+
+def test_importing_new_signups_accepts_maria_sara_tom_ines() -> None:
+    signups = mailroom.read_signups(NEW_SIGNUPS)
+    accepted = [signup.first_name for signup in signups if signup.subscriber is not None]
+    assert accepted == ["Maria", "Sara", "Tom", "Ines"]
+
+
+def test_importing_new_signups_rejects_omar_lena_kofi_hana() -> None:
+    signups = mailroom.read_signups(NEW_SIGNUPS)
+    rejected = [signup.first_name for signup in signups if signup.subscriber is None]
+    assert rejected == ["Omar", "Lena", "Kofi", "Hana"]

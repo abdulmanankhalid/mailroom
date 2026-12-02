@@ -7,11 +7,57 @@ It never mails a real person. It sends only to a server on `localhost`, and only
 
 ## Setup
 
-You need [uv](https://docs.astral.sh/uv/). It installs Python and everything else for you.
+You need [uv](https://docs.astral.sh/uv/) and [git](https://git-scm.com/). uv installs the right Python (3.12 or newer) and every package for you, so you don't install Python yourself.
+
+### 1. Install uv
+
+On Windows, in PowerShell:
+
+```powershell
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+```
+
+On macOS or Linux:
+
+```sh
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
+Close and reopen your terminal, then check it worked:
+
+```powershell
+uv --version
+```
+
+### 2. Get the code
+
+```powershell
+git clone https://github.com/abdulmanankhalid/mailroom.git
+```
+
+```powershell
+cd mailroom
+```
+
+### 3. Install Mailroom
 
 ```powershell
 uv sync
 ```
+
+This makes a `.venv` folder inside the project and puts Python, Mailroom and its packages there. Nothing is installed for the rest of your computer.
+
+### 4. Check it works
+
+```text
+> uv run mailroom subscribers
+Total: 24
+small-business: 8
+online-stores: 8
+agencies: 8
+```
+
+Run every `mailroom` command from inside the `mailroom` folder. It reads `data/`, `issues/` and `outbox/` from there.
 
 ## Commands
 

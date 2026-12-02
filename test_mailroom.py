@@ -9,8 +9,19 @@ import mailroom.commands
 FILE = "data/subscribers.csv"
 
 
+def sample_subscriber(email: str, joined_on: str) -> mailroom.Subscriber:
+    return mailroom.Subscriber(
+        first_name="Sam",
+        last_name="Lee",
+        email=email,
+        group="agencies",
+        joined_on=date.fromisoformat(joined_on),
+        consent="waitlist form",
+    )
+
+
 def subscriber_who_joined(joined_on: str) -> mailroom.Subscriber:
-    return mailroom.Subscriber("Sam", "Lee", "sam.lee@example.com", "agencies", date.fromisoformat(joined_on), "waitlist form")
+    return sample_subscriber("sam.lee@example.com", joined_on)
 
 
 def test_there_are_24_subscribers_in_total() -> None:
@@ -362,3 +373,13 @@ def test_importing_new_signups_rejects_omar_lena_kofi_hana_sara_tom() -> None:
     signups = mailroom.read_signups(NEW_SIGNUPS, "2026-12-02")
     rejected = [signup.first_name for signup in signups if signup.subscriber is None]
     assert rejected == ["Omar", "Lena", "Kofi", "Hana", "Sara", "Tom"]
+
+
+def test_an_email_not_at_example_com_breaks_our_rules() -> None:
+    subscriber = sample_subscriber("sara.ali@gmail.com", "2026-11-06")
+    assert not mailroom.follows_our_rules(subscriber, "2026-12-02")
+
+
+def test_joining_after_the_run_date_breaks_our_rules() -> None:
+    subscriber = sample_subscriber("tom.lee@example.com", "2027-01-15")
+    assert not mailroom.follows_our_rules(subscriber, "2026-12-02")

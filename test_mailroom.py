@@ -633,12 +633,15 @@ def server_says_no(request: httpx.Request) -> httpx.Response:
     return httpx.Response(401, text="API key is invalid")
 
 
-def test_send_one_when_the_server_is_not_running_says_so_and_exits_2(capsys: pytest.CaptureFixture[str]) -> None:
+def test_send_one_when_the_server_is_not_running_says_how_to_start_it_and_exits_2(capsys: pytest.CaptureFixture[str]) -> None:
     SEEN.clear()
     client = mailroom.make_client("http://localhost:4000", "re_practice", httpx.MockTransport(server_not_running))
     with pytest.raises(SystemExit) as caught:
         mailroom.commands.send_one(client, "issues/issue-01.md", "delivered@resend.dev")
-    assert capsys.readouterr().out == "Cannot reach http://localhost:4000: is the practice server running?\n"
+    assert capsys.readouterr().out == (
+        "Cannot reach http://localhost:4000: the practice server is not running.\n"
+        "Start it with: uv run python practice_server.py\n"
+    )
     assert caught.value.code == 2
 
 
@@ -650,3 +653,41 @@ def test_send_one_when_the_server_says_no_prints_the_code_and_message_and_exits_
     assert capsys.readouterr().out == "status code: 401\nAPI key is invalid\n"
     assert caught.value.code == 1
     assert len(SEEN) == 1
+
+
+def server_says_422(request: httpx.Request) -> httpx.Response:
+    SEEN.append(request)
+    return httpx.Response(422, json={"message": "Missing: subject"})
+
+
+def id_not_found(request: httpx.Request) -> httpx.Response:
+    SEEN.append(request)
+    if request.method == "POST":
+        return httpx.Response(200, json={"id": "email-1"})
+    return httpx.Response(404, json={"message": "No email with that id"})
+
+
+def test_send_one_when_the_server_says_422_prints_the_code_and_its_message_and_exits_1(capsys: pytest.CaptureFixture[str]) -> None:
+    SEEN.clear()
+    client = mailroom.make_client("http://localhost:4000", "re_practice", httpx.MockTransport(server_says_422))
+    with pytest.raises(SystemExit) as caught:
+        mailroom.commands.send_one(client, "issues/issue-01.md", "delivered@resend.dev")
+    assert capsys.readouterr().out == "status code: 422\nMissing: subject\n"
+    assert caught.value.code == 1
+
+
+def test_send_one_never_retries_a_422() -> None:
+    SEEN.clear()
+    client = mailroom.make_client("http://localhost:4000", "re_practice", httpx.MockTransport(server_says_422))
+    with pytest.raises(SystemExit):
+        mailroom.commands.send_one(client, "issues/issue-01.md", "delivered@resend.dev")
+    assert len(SEEN) == 1
+
+
+def test_send_one_when_the_email_id_is_unknown_says_so_and_exits_1(capsys: pytest.CaptureFixture[str]) -> None:
+    SEEN.clear()
+    client = mailroom.make_client("http://localhost:4000", "re_practice", httpx.MockTransport(id_not_found))
+    with pytest.raises(SystemExit) as caught:
+        mailroom.commands.send_one(client, "issues/issue-01.md", "delivered@resend.dev")
+    assert capsys.readouterr().out == "status code: 200\nid: email-1\nUnknown email id: email-1\n"
+    assert caught.value.code == 1

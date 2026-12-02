@@ -621,3 +621,32 @@ def test_send_one_to_an_address_that_is_not_localhost_says_so_and_exits_2(capsys
     assert capsys.readouterr().out == "Refusing to send: https://api.resend.com is not localhost\n"
     assert caught.value.code == 2
     assert SEEN == []
+
+
+def server_not_running(request: httpx.Request) -> httpx.Response:
+    SEEN.append(request)
+    raise httpx.ConnectError("Connection refused", request=request)
+
+
+def server_says_no(request: httpx.Request) -> httpx.Response:
+    SEEN.append(request)
+    return httpx.Response(401, text="API key is invalid")
+
+
+def test_send_one_when_the_server_is_not_running_says_so_and_exits_2(capsys: pytest.CaptureFixture[str]) -> None:
+    SEEN.clear()
+    client = mailroom.make_client("http://localhost:4000", "re_practice", httpx.MockTransport(server_not_running))
+    with pytest.raises(SystemExit) as caught:
+        mailroom.commands.send_one(client, "issues/issue-01.md", "delivered@resend.dev")
+    assert capsys.readouterr().out == "Cannot reach http://localhost:4000: is the practice server running?\n"
+    assert caught.value.code == 2
+
+
+def test_send_one_when_the_server_says_no_prints_the_code_and_message_and_exits_1(capsys: pytest.CaptureFixture[str]) -> None:
+    SEEN.clear()
+    client = mailroom.make_client("http://localhost:4000", "re_wrong", httpx.MockTransport(server_says_no))
+    with pytest.raises(SystemExit) as caught:
+        mailroom.commands.send_one(client, "issues/issue-01.md", "delivered@resend.dev")
+    assert capsys.readouterr().out == "status code: 401\nAPI key is invalid\n"
+    assert caught.value.code == 1
+    assert len(SEEN) == 1

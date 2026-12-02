@@ -1,0 +1,18 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "mcp__.*__send-email|mcp__.*__send-batch-emails|send-email|send-batch-emails",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run --project \"$CLAUDE_PROJECT_DIR\" mailroom guard",
+            "timeout": 60,
+            "onFailure": "block",
+            "statusMessage": "Checking recipients with mailroom guard"
+          }
+        ]
+      }
+    ]
+  }
+}

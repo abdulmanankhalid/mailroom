@@ -15,6 +15,7 @@
 - One module per job. Only the commands module prints.
 - Every function has type hints, and pyright must be clean. Run it with `uv run pyright`.
 - Pass Subscriber and Issue objects around, never raw rows or raw text.
+- Data from outside goes through the model before any code uses it.
 - When something breaks, show me the full error before changing anything.
 
 ## How I learn

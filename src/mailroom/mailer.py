@@ -4,6 +4,7 @@ from dataclasses import dataclass
 import httpx
 
 from mailroom.issue import Issue, subject_text
+from mailroom.plan import Entry, Plan
 
 SENDER = "onboarding@resend.dev"
 TRIES = 3
@@ -65,9 +66,21 @@ def post_email(client: httpx.Client, email: dict[str, str]) -> httpx.Response:
 
 
 def send_email(client: httpx.Client, to: str, issue: Issue) -> Sent | None:
-    if refusal(address_of(client), to) != "":
+    return send_entry(client, Entry(to, subject_text(issue), issue.body))
+
+
+def send_plan(client: httpx.Client, plan: Plan, latency: float) -> list[Sent | None]:
+    results: list[Sent | None] = []
+    for entry in plan.entries:
+        time.sleep(latency)
+        results.append(send_entry(client, entry))
+    return results
+
+
+def send_entry(client: httpx.Client, entry: Entry) -> Sent | None:
+    if refusal(address_of(client), entry.to) != "":
         return None
-    email = {"from": SENDER, "to": to, "subject": subject_text(issue), "text": issue.body}
+    email = {"from": SENDER, "to": entry.to, "subject": entry.subject, "text": entry.text}
     response = post_email(client, email)
     if not response.is_success:
         return Sent(response.status_code, "", server_message(response))

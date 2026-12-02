@@ -38,16 +38,25 @@ def refusal(address: str, to: str) -> str:
     return ""
 
 
+def server_message(response: httpx.Response) -> str:
+    if not response.headers.get("content-type", "").startswith("application/json"):
+        return response.text
+    body: dict[str, object] = response.json()
+    return str(body.get("message", response.text))
+
+
 def send_email(client: httpx.Client, to: str, issue: Issue) -> Sent | None:
     if refusal(address_of(client), to) != "":
         return None
     email = {"from": SENDER, "to": to, "subject": subject_text(issue), "text": issue.body}
     response = client.post("/emails", json=email)
     if not response.is_success:
-        return Sent(response.status_code, "", response.text)
+        return Sent(response.status_code, "", server_message(response))
     return Sent(response.status_code, str(response.json()["id"]))
 
 
-def email_status(client: httpx.Client, email_id: str) -> str:
+def email_status(client: httpx.Client, email_id: str) -> str | None:
     response = client.get("/emails/" + email_id)
+    if response.status_code == 404:
+        return None
     return str(response.json()["last_event"])

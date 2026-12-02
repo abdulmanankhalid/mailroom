@@ -157,9 +157,14 @@ def send_one(client: httpx.Client, issue_path: str, to: str) -> None:
             print(sent.message)
             sys.exit(1)
         print("id:", sent.id)
-        print("status:", email_status(client, sent.id))
+        status = email_status(client, sent.id)
+        if status is None:
+            print("Unknown email id: " + sent.id)
+            sys.exit(1)
+        print("status:", status)
     except httpx.TransportError:
-        print("Cannot reach " + address + ": is the practice server running?")
+        print("Cannot reach " + address + ": the practice server is not running.")
+        print("Start it with: uv run python practice_server.py")
         sys.exit(2)
 
 

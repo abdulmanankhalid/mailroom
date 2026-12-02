@@ -17,7 +17,14 @@ def begins_with(text: str, start: str) -> bool:
 
 
 def has_one_link(issue: Issue) -> bool:
-    return len(issue.links) == 1 and begins_with(issue.links[0], "https://")
+    return len(issue.links) == 1
+
+
+def has_link_not_https(issue: Issue) -> bool:
+    for link in issue.links:
+        if not begins_with(link, "https://"):
+            return True
+    return False
 
 
 def repeats_subject(issue: Issue) -> bool:
@@ -70,6 +77,8 @@ def has_problem(issue: Issue, problem: str) -> bool:
         return count_text(issue.body, "{{first_name}}") == 0
     if problem == "not exactly one link":
         return not has_one_link(issue)
+    if problem == "link not https":
+        return has_link_not_https(issue)
     if problem == "no sign-off":
         return not has_sign_off(issue)
     if problem == "no footer":
@@ -78,5 +87,5 @@ def has_problem(issue: Issue, problem: str) -> bool:
 
 
 def check_issue(issue: Issue) -> list[str]:
-    problems = ["missing", "empty", "too long", "preview missing", "preview empty", "preview too long", "preview repeats subject", "no greeting", "not exactly one link", "no sign-off", "no footer"]
+    problems = ["missing", "empty", "too long", "preview missing", "preview empty", "preview too long", "preview repeats subject", "no greeting", "not exactly one link", "link not https", "no sign-off", "no footer"]
     return [problem for problem in problems if has_problem(issue, problem)]

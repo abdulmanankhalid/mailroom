@@ -141,9 +141,9 @@ def test_no_first_name_in_the_body_is_one_problem() -> None:
     assert mailroom.check_issue(mailroom.Issue(issue_text)) == ["no greeting"]
 
 
-def test_two_links_is_one_problem_even_when_one_is_http() -> None:
+def test_two_links_one_of_them_http_is_two_problems() -> None:
     issue_text = TOP + GREETING + LINK + HTTP_LINK + SIGN_OFF + FOOTER
-    assert mailroom.check_issue(mailroom.Issue(issue_text)) == ["not exactly one link"]
+    assert mailroom.check_issue(mailroom.Issue(issue_text)) == ["not exactly one link", "link not https"]
 
 
 def test_no_footer_and_no_greeting_is_two_problems() -> None:
@@ -232,6 +232,14 @@ def test_check_prints_preview_repeats_subject_and_exits_1(capsys: pytest.Capture
     with pytest.raises(SystemExit) as caught:
         mailroom.commands.main()
     assert capsys.readouterr().out == "preview repeats subject\n"
+    assert caught.value.code == 1
+
+
+def test_check_prints_link_not_https_and_exits_1(capsys: pytest.CaptureFixture[str]) -> None:
+    sys.argv = ["mailroom", "check", "test_issues/http-link.md"]
+    with pytest.raises(SystemExit) as caught:
+        mailroom.commands.main()
+    assert capsys.readouterr().out == "link not https\n"
     assert caught.value.code == 1
 
 
@@ -397,7 +405,7 @@ def test_personalize_leaves_the_original_issue_as_it_was() -> None:
 
 def test_one_http_link_is_one_problem() -> None:
     issue_text = TOP + GREETING + HTTP_LINK + SIGN_OFF + FOOTER
-    assert mailroom.check_issue(mailroom.Issue(issue_text)) == ["not exactly one link"]
+    assert mailroom.check_issue(mailroom.Issue(issue_text)) == ["link not https"]
 
 
 NEW_SIGNUPS = "data/new-signups.csv"

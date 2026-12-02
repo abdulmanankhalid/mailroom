@@ -20,6 +20,14 @@ def has_one_link(issue: Issue) -> bool:
     return len(issue.links) == 1 and begins_with(issue.links[0], "https://")
 
 
+def repeats_subject(issue: Issue) -> bool:
+    if issue.subject is None or issue.preview is None:
+        return False
+    if issue.subject == "" or issue.preview == "":
+        return False
+    return begins_with(issue.preview.lower(), issue.subject.lower())
+
+
 def is_reason_line(line: str) -> bool:
     parts = line.split("You're getting this because")
     return len(parts) > 1 and parts[0] == ""
@@ -56,6 +64,8 @@ def has_problem(issue: Issue, problem: str) -> bool:
         return issue.preview == ""
     if problem == "preview too long":
         return issue.preview is not None and len(issue.preview) > 90
+    if problem == "preview repeats subject":
+        return repeats_subject(issue)
     if problem == "no greeting":
         return count_text(issue.body, "{{first_name}}") == 0
     if problem == "not exactly one link":
@@ -68,5 +78,5 @@ def has_problem(issue: Issue, problem: str) -> bool:
 
 
 def check_issue(issue: Issue) -> list[str]:
-    problems = ["missing", "empty", "too long", "preview missing", "preview empty", "preview too long", "no greeting", "not exactly one link", "no sign-off", "no footer"]
+    problems = ["missing", "empty", "too long", "preview missing", "preview empty", "preview too long", "preview repeats subject", "no greeting", "not exactly one link", "no sign-off", "no footer"]
     return [problem for problem in problems if has_problem(issue, problem)]

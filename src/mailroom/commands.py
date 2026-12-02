@@ -170,6 +170,7 @@ def send_one(client: httpx.Client, issue_path: str, to: str) -> None:
         print("status:", lookup.last_event)
     except httpx.TimeoutException:
         print("Cannot reach " + address + ": the server did not answer in time.")
+        print("It may have sent the email. Check the inbox at " + address + "/emails before you send again.")
         sys.exit(2)
     except httpx.TransportError:
         print("Cannot reach " + address + ": the practice server is not running.")

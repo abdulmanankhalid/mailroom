@@ -8,7 +8,7 @@ from pathlib import Path
 import httpx
 
 from mailroom.checks import check_issue
-from mailroom.guard import guard_problems, read_tool_call
+from mailroom.guard import guard_problems, read_tool_call, reading_problem
 from mailroom.issue import Issue, fill_placeholders, read_issue
 from mailroom.mailer import Sent, address_of, email_status, make_client, refusal, send_email, send_plan, send_plan_at_once
 from mailroom.outbox import count_sent_to_group, failed_records, make_records, read_sent, write_sent
@@ -278,7 +278,7 @@ def run_report() -> None:
 def guard(text: str) -> None:
     call = read_tool_call(text)
     if call is None:
-        print("Cannot read the tool call: it is not JSON", file=sys.stderr)
+        print("Cannot read the tool call: " + reading_problem(text), file=sys.stderr)
         sys.exit(2)
     problems = guard_problems(call)
     for problem in problems:

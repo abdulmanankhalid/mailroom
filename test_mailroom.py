@@ -1234,3 +1234,35 @@ def test_guard_blocks_text_that_is_not_json_and_exits_2(capsys: pytest.CaptureFi
         mailroom.commands.guard("this is not json")
     assert capsys.readouterr().err == "Cannot read the tool call: it is not JSON\n"
     assert caught.value.code == 2
+
+
+def test_guard_blocks_send_email_whose_to_is_an_object_and_exits_2(capsys: pytest.CaptureFixture[str]) -> None:
+    text = hook_text("mcp__resend__send-email", {"to": {"email": "sara.ali@gmail.com"}, "subject": "Hi", "text": "Hello"})
+    with pytest.raises(SystemExit) as caught:
+        mailroom.commands.guard(text)
+    assert capsys.readouterr().err == "Refusing to send: cannot read the recipients in to\n"
+    assert caught.value.code == 2
+
+
+def test_guard_blocks_send_batch_emails_whose_emails_is_not_a_list_and_exits_2(capsys: pytest.CaptureFixture[str]) -> None:
+    text = hook_text("mcp__resend__send-batch-emails", {"emails": {"first": {"to": "sara.ali@gmail.com"}}})
+    with pytest.raises(SystemExit) as caught:
+        mailroom.commands.guard(text)
+    assert capsys.readouterr().err == "Refusing to send: cannot read the emails in the batch\n"
+    assert caught.value.code == 2
+
+
+def test_guard_blocks_a_send_tool_it_does_not_know_and_exits_2(capsys: pytest.CaptureFixture[str]) -> None:
+    text = hook_text("mcp__resend__send-email-v2", {"to": "sara.ali@gmail.com", "subject": "Hi", "text": "Hello"})
+    with pytest.raises(SystemExit) as caught:
+        mailroom.commands.guard(text)
+    assert capsys.readouterr().err == "Refusing to send: mailroom guard does not know the tool send-email-v2\n"
+    assert caught.value.code == 2
+
+
+def test_guard_blocks_json_that_is_not_an_object_and_exits_2(capsys: pytest.CaptureFixture[str]) -> None:
+    text = json.dumps([{"tool_name": "mcp__resend__send-email", "tool_input": {"to": "sara.ali@gmail.com"}}])
+    with pytest.raises(SystemExit) as caught:
+        mailroom.commands.guard(text)
+    assert capsys.readouterr().err == "Cannot read the tool call: it is not a JSON object\n"
+    assert caught.value.code == 2

@@ -102,9 +102,19 @@ Reads `outbox/sent.json`. Prints how many emails each group got, then `No failur
 
 A Claude Code hook runs `mailroom guard` and hands it the tool call as JSON on standard input. For the tools `send-email` and `send-batch-emails`, the guard checks every `to`, `cc` and `bcc` address. Each one must be at `@example.com` or `@resend.dev`.
 
-- If any address fails, it prints why on standard error and exits `2`, which tells Claude Code to block the call.
-- If the input is not JSON, it blocks the call too.
-- Anything else exits `0`.
+If any address fails, the guard prints why on standard error and exits `2`, which tells Claude Code to block the call.
+
+When the guard is not sure, it says no. It also blocks the call, with exit `2` and one sentence on standard error, when:
+
+| What it gets | What it prints |
+|---|---|
+| Text that is not JSON | `Cannot read the tool call: it is not JSON` |
+| JSON that is not an object, such as a list | `Cannot read the tool call: it is not a JSON object` |
+| `to`, `cc` or `bcc` that is not text or a list | `Refusing to send: cannot read the recipients in to` |
+| `send-batch-emails` whose `emails` is not a list | `Refusing to send: cannot read the emails in the batch` |
+| A send tool it does not know, such as `send-email-v2` | `Refusing to send: mailroom guard does not know the tool send-email-v2` |
+
+Any other tool, such as `Bash`, has nothing to check, so it exits `0`.
 
 ```text
 > echo '{"tool_name": "mcp__resend__send-email", "tool_input": {"to": "sara.ali@gmail.com"}}' | uv run mailroom guard

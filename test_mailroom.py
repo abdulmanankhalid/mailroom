@@ -342,3 +342,8 @@ def test_personalize_leaves_the_original_issue_as_it_was() -> None:
     issue = mailroom.Issue(TOP + GREETING + LINK + SIGN_OFF + FOOTER)
     issue.personalize("Ayesha")
     assert issue.body == mailroom.Issue(TOP + GREETING + LINK + SIGN_OFF + FOOTER).body
+
+
+def test_one_http_link_is_one_problem() -> None:
+    issue_text = TOP + GREETING + HTTP_LINK + SIGN_OFF + FOOTER
+    assert mailroom.check_issue(mailroom.Issue(issue_text)) == ["not exactly one link"]

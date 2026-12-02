@@ -799,5 +799,24 @@ def test_send_one_when_the_server_is_too_slow_says_so_and_exits_2(capsys: pytest
     client = mailroom.make_client("http://localhost:4000", "re_practice", httpx.MockTransport(server_too_slow))
     with pytest.raises(SystemExit) as caught:
         mailroom.commands.send_one(client, "issues/issue-01.md", "delivered@resend.dev")
-    assert capsys.readouterr().out == "Cannot reach http://localhost:4000: the server did not answer in time.\n"
+    assert capsys.readouterr().out == (
+        "Cannot reach http://localhost:4000: the server did not answer in time.\n"
+        "It may have sent the email. Check the inbox at http://localhost:4000/emails before you send again.\n"
+    )
     assert caught.value.code == 2
+
+
+def test_send_one_never_retries_a_timeout() -> None:
+    SEEN.clear()
+    client = mailroom.make_client("http://localhost:4000", "re_practice", httpx.MockTransport(server_too_slow))
+    with pytest.raises(SystemExit):
+        mailroom.commands.send_one(client, "issues/issue-01.md", "delivered@resend.dev")
+    assert len(SEEN) == 1
+
+
+def test_send_one_when_the_server_is_not_running_tries_3_times() -> None:
+    SEEN.clear()
+    client = mailroom.make_client("http://localhost:4000", "re_practice", httpx.MockTransport(server_not_running))
+    with pytest.raises(SystemExit):
+        mailroom.commands.send_one(client, "issues/issue-01.md", "delivered@resend.dev")
+    assert len(SEEN) == 3

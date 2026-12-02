@@ -9,6 +9,10 @@ import mailroom.commands
 FILE = "data/subscribers.csv"
 
 
+def subscriber_who_joined(joined_on: str) -> mailroom.Subscriber:
+    return mailroom.Subscriber("Sam", "Lee", "sam.lee@example.com", "agencies", date.fromisoformat(joined_on), "waitlist form")
+
+
 def test_there_are_24_subscribers_in_total() -> None:
     subscribers = mailroom.read_subscribers(FILE)
     assert mailroom.count_all(subscribers) == 24
@@ -35,12 +39,12 @@ def test_7_subscribers_joined_in_the_last_30_days() -> None:
 
 
 def test_someone_who_joined_exactly_30_days_ago_counts() -> None:
-    subscribers = [{"joined_on": "2026-10-21"}]
+    subscribers = [subscriber_who_joined("2026-10-21")]
     assert mailroom.count_recent(subscribers, 30, "2026-11-20") == 1
 
 
 def test_someone_who_joined_after_the_run_date_does_not_count() -> None:
-    subscribers = [{"joined_on": "2026-11-21"}]
+    subscribers = [subscriber_who_joined("2026-11-21")]
     assert mailroom.count_recent(subscribers, 30, "2026-11-20") == 0
 
 
@@ -58,39 +62,39 @@ def test_next_send_from_the_last_day_of_the_year_is_in_january() -> None:
 
 def test_a_normal_subject_has_no_problems() -> None:
     issue_text = "Subject: Quaror Agent Notes starts Monday\n\nHi there"
-    assert mailroom.check_subject(issue_text) == []
+    assert mailroom.check_subject(mailroom.Issue(issue_text)) == []
 
 
 def test_a_subject_of_50_characters_has_no_problems() -> None:
     issue_text = "Subject: Your Quaror agent goes live on Monday, ready to go\n\nHi there"
-    assert mailroom.check_subject(issue_text) == []
+    assert mailroom.check_subject(mailroom.Issue(issue_text)) == []
 
 
 def test_a_subject_of_51_characters_is_too_long() -> None:
     issue_text = "Subject: Your Quaror agent goes live on Monday, ready to go.\n\nHi there"
-    assert mailroom.check_subject(issue_text) == ["too long"]
+    assert mailroom.check_subject(mailroom.Issue(issue_text)) == ["too long"]
 
 
 def test_an_empty_subject_is_empty() -> None:
     issue_text = "Subject:\n\nHi there"
-    assert mailroom.check_subject(issue_text) == ["empty"]
+    assert mailroom.check_subject(mailroom.Issue(issue_text)) == ["empty"]
 
 
 def test_a_subject_of_only_spaces_is_empty() -> None:
     issue_text = "Subject:     \n\nHi there"
-    assert mailroom.check_subject(issue_text) == ["empty"]
+    assert mailroom.check_subject(mailroom.Issue(issue_text)) == ["empty"]
 
 
 def test_no_subject_line_is_missing() -> None:
     issue_text = "Hi there"
-    assert mailroom.check_subject(issue_text) == ["missing"]
+    assert mailroom.check_subject(mailroom.Issue(issue_text)) == ["missing"]
 
 
 def test_subject_length_is_what_len_counts_so_this_emoji_is_2() -> None:
     subject = "👍🏽 Thanks for joining Quaror Agent Notes this week"
     assert len(subject) == 50
-    assert mailroom.check_subject("Subject: " + subject + "\n\nHi there") == []
-    assert mailroom.check_subject("Subject: " + subject + "!\n\nHi there") == ["too long"]
+    assert mailroom.check_subject(mailroom.Issue("Subject: " + subject + "\n\nHi there")) == []
+    assert mailroom.check_subject(mailroom.Issue("Subject: " + subject + "!\n\nHi there")) == ["too long"]
 
 
 TOP = "Subject: Quaror Agent Notes starts Monday\nPreview: We build your agent and run it.\n\n"
@@ -102,57 +106,57 @@ FOOTER = "You're getting this because you joined the waitlist.\nUnsubscribe: {{u
 
 
 def test_issue_01_has_no_problems() -> None:
-    issue_text = mailroom.read_issue("issues/issue-01.md")
-    assert mailroom.check_issue(issue_text) == []
+    issue = mailroom.read_issue("issues/issue-01.md")
+    assert mailroom.check_issue(issue) == []
 
 
 def test_a_preview_of_91_characters_is_one_problem() -> None:
     top = "Subject: Quaror Agent Notes starts Monday\nPreview: We build an AI agent for your business and keep it running. Book one free setup call today!\n\n"
     issue_text = top + GREETING + LINK + SIGN_OFF + FOOTER
-    assert mailroom.check_issue(issue_text) == ["preview too long"]
+    assert mailroom.check_issue(mailroom.Issue(issue_text)) == ["preview too long"]
 
 
 def test_no_first_name_in_the_body_is_one_problem() -> None:
     issue_text = TOP + "Hi there,\n\n" + LINK + SIGN_OFF + FOOTER
-    assert mailroom.check_issue(issue_text) == ["no greeting"]
+    assert mailroom.check_issue(mailroom.Issue(issue_text)) == ["no greeting"]
 
 
 def test_two_links_is_one_problem_even_when_one_is_http() -> None:
     issue_text = TOP + GREETING + LINK + HTTP_LINK + SIGN_OFF + FOOTER
-    assert mailroom.check_issue(issue_text) == ["not exactly one link"]
+    assert mailroom.check_issue(mailroom.Issue(issue_text)) == ["not exactly one link"]
 
 
 def test_no_footer_and_no_greeting_is_two_problems() -> None:
     issue_text = TOP + "Hi there,\n\n" + LINK + SIGN_OFF
-    assert mailroom.check_issue(issue_text) == ["no greeting", "no footer"]
+    assert mailroom.check_issue(mailroom.Issue(issue_text)) == ["no greeting", "no footer"]
 
 
 def test_no_preview_line_is_one_problem() -> None:
     top = "Subject: Quaror Agent Notes starts Monday\n\n"
     issue_text = top + GREETING + LINK + SIGN_OFF + FOOTER
-    assert mailroom.check_issue(issue_text) == ["preview missing"]
+    assert mailroom.check_issue(mailroom.Issue(issue_text)) == ["preview missing"]
 
 
 def test_an_empty_preview_is_one_problem() -> None:
     top = "Subject: Quaror Agent Notes starts Monday\nPreview:\n\n"
     issue_text = top + GREETING + LINK + SIGN_OFF + FOOTER
-    assert mailroom.check_issue(issue_text) == ["preview empty"]
+    assert mailroom.check_issue(mailroom.Issue(issue_text)) == ["preview empty"]
 
 
 def test_a_long_subject_is_too_long_even_with_a_second_subject_label() -> None:
     issue_text = "Subject: Hi Subject: Your Quaror agent goes live on Monday, ready to go\n\nHi there"
-    assert mailroom.check_subject(issue_text) == ["too long"]
+    assert mailroom.check_subject(mailroom.Issue(issue_text)) == ["too long"]
 
 
 def test_no_sign_off_is_one_problem() -> None:
     issue_text = TOP + GREETING + LINK + FOOTER
-    assert mailroom.check_issue(issue_text) == ["no sign-off"]
+    assert mailroom.check_issue(mailroom.Issue(issue_text)) == ["no sign-off"]
 
 
 def test_no_preview_with_the_greeting_on_line_2_is_one_problem() -> None:
     top = "Subject: Quaror Agent Notes starts Monday\n"
     issue_text = top + GREETING + LINK + SIGN_OFF + FOOTER
-    assert mailroom.check_issue(issue_text) == ["preview missing"]
+    assert mailroom.check_issue(mailroom.Issue(issue_text)) == ["preview missing"]
 
 
 def test_preview_length_is_what_len_counts_so_this_emoji_is_2() -> None:
@@ -160,8 +164,8 @@ def test_preview_length_is_what_len_counts_so_this_emoji_is_2() -> None:
     rest = "\n\n" + GREETING + LINK + SIGN_OFF + FOOTER
     top = "Subject: Quaror Agent Notes starts Monday\nPreview: "
     assert len(preview) == 90
-    assert mailroom.check_issue(top + preview + rest) == []
-    assert mailroom.check_issue(top + preview + "!" + rest) == ["preview too long"]
+    assert mailroom.check_issue(mailroom.Issue(top + preview + rest)) == []
+    assert mailroom.check_issue(mailroom.Issue(top + preview + "!" + rest)) == ["preview too long"]
 
 
 def test_check_prints_ok_and_exits_0_for_a_good_issue(capsys: pytest.CaptureFixture[str]) -> None:

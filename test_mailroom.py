@@ -437,3 +437,16 @@ def test_import_with_wrong_columns_says_so_and_exits_2(capsys: pytest.CaptureFix
     expected = "Wrong columns in test_data/wrong-columns.csv: need first_name, last_name, email, group, joined_on, consent\n"
     assert capsys.readouterr().out == expected
     assert caught.value.code == 2
+
+
+def test_a_blank_line_does_not_change_the_row_numbers_after_it() -> None:
+    report = mailroom.read_subscribers("test_data/blank-line-in-the-middle.csv", "2026-12-02")
+    assert report.problems == [mailroom.Problem(4, "consent", "is empty")]
+
+
+def test_import_of_a_file_that_is_not_utf_8_says_so_and_exits_2(capsys: pytest.CaptureFixture[str]) -> None:
+    sys.argv = ["mailroom", "import", "test_data/not-utf-8.csv"]
+    with pytest.raises(SystemExit) as caught:
+        mailroom.commands.main()
+    assert capsys.readouterr().out == "Cannot read test_data/not-utf-8.csv: save it as UTF-8\n"
+    assert caught.value.code == 2

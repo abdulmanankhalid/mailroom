@@ -1,10 +1,19 @@
 # REVIEW.md
 
-What a reviewer checks in a Mailroom pull request. Every point comes from AGENTS.md.
+What a reviewer checks in a Mailroom pull request. Every rule comes from AGENTS.md.
 
-Right now GitHub runs no checks on this repository and `main` is not protected. A pull request that breaks every test still shows as mergeable. So the reviewer is the only thing standing between a pull request and `main`.
+## What GitHub already does
 
-Start with Part 1. Those are the rules no test can catch: if the reviewer misses one, nothing else will see it.
+- **The `checks` workflow** (`.github/workflows/checks.yml`) runs `uv run --locked pytest`, `uv run --locked pyright` and `uv run --locked mailroom check issues/issue-01.md` on every pull request and every push to `main`.
+- **`main` is protected.** A pull request merges only when:
+  - the `checks` workflow passed, and
+  - one person who is not the author approved it, and
+  - if it changes `src/mailroom/mailer.py`, the sending code, that approval comes from its code owner, `adamskills` (see `.github/CODEOWNERS`).
+- **Admins can still bypass all of this.** An admin can merge with a red ❌ or no approval. So the protection is a strong default, not a wall.
+
+The workflow only runs the same tests the owner runs. It cannot see any rule in Part 1. Your approval is the one `main` waits for, so if you miss a Part 1 rule, nothing else will catch it.
+
+Start with Part 1.
 
 ## Part 1: Rules no test can catch
 
@@ -15,6 +24,8 @@ Read the pull request, its commits and its diff. A green `uv run pytest` says no
 - [ ] **It is on a branch and arrives as a pull request.** Nothing was pushed straight to `main`.
 - [ ] **The evidence is pasted, not described.** The pull request has the real output of `uv run pytest`, `uv run pyright` and `uv run mailroom check issues/issue-01.md`, each with its exit code. "All tests pass" with no output does not count.
 - [ ] **The evidence is from the last commit.** The hash from `git log --oneline -1` in the evidence matches the pull request's last commit. Output from an older commit proves nothing about the new one.
+- [ ] **The pasted evidence agrees with the `checks` workflow.** If the evidence says green but the workflow is red on the last commit, believe the workflow and send the pull request back.
+- [ ] **Nobody went around the protection.** No admin bypass to merge, and no change to the workflow or `.github/CODEOWNERS` that weakens a check or removes an owner without the owner asking for it.
 - [ ] **Commit and push after every step.** The commits are small steps, each with its own message, not one big commit at the end.
 
 ### The tests
@@ -58,7 +69,7 @@ The tests pass whether or not these hold, so read the code.
 
 ## Part 2: Rules the checks already catch
 
-For these, the reviewer only confirms the evidence is green. But if the pull request adds new code for one of these rules **without a new test**, ask for the test.
+The `checks` workflow runs every test below on each pull request, and `main` will not merge unless it passes. So for these, the reviewer only confirms the workflow and the pasted evidence are both green. But if the pull request adds new code for one of these rules **without a new test**, ask for the test. The workflow can only run tests that exist.
 
 | Rule from AGENTS.md | Caught by |
 |---|---|
@@ -81,4 +92,6 @@ For these, the reviewer only confirms the evidence is green. But if the pull req
 
 - [ ] Every box in Part 1 is ticked, or the pull request says why not.
 - [ ] The pasted evidence shows pytest passing, pyright with `0 errors`, and `mailroom check` printing `OK`, all from the last commit.
+- [ ] The `checks` workflow is green on the last commit.
+- [ ] If `src/mailroom/mailer.py` changed, `adamskills` is the one approving.
 - [ ] The Risk section says what could break and who would notice.

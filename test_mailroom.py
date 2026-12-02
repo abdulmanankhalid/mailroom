@@ -188,6 +188,29 @@ def test_preview_length_is_what_len_counts_so_this_emoji_is_2() -> None:
     assert mailroom.check_issue(mailroom.Issue(top + preview + "!" + rest)) == ["preview too long"]
 
 
+BODY = GREETING + LINK + SIGN_OFF + FOOTER
+
+
+def test_a_preview_that_is_the_same_as_the_subject_repeats_it() -> None:
+    top = "Subject: Your AI agent, built and run for you\nPreview: Your AI agent, built and run for you\n\n"
+    assert mailroom.check_issue(mailroom.Issue(top + BODY)) == ["preview repeats subject"]
+
+
+def test_a_preview_that_differs_from_the_subject_only_in_case_repeats_it() -> None:
+    top = "Subject: Your AI agent, built and run for you\nPreview: your ai agent, built and run for you\n\n"
+    assert mailroom.check_issue(mailroom.Issue(top + BODY)) == ["preview repeats subject"]
+
+
+def test_a_preview_that_starts_with_the_whole_subject_repeats_it() -> None:
+    top = "Subject: Your AI agent, built and run for you\nPreview: Your AI agent, built and run for you. Book a free call.\n\n"
+    assert mailroom.check_issue(mailroom.Issue(top + BODY)) == ["preview repeats subject"]
+
+
+def test_an_empty_subject_and_an_empty_preview_are_only_the_two_empty_problems() -> None:
+    top = "Subject:\nPreview:\n\n"
+    assert mailroom.check_issue(mailroom.Issue(top + BODY)) == ["empty", "preview empty"]
+
+
 def test_check_prints_ok_and_exits_0_for_a_good_issue(capsys: pytest.CaptureFixture[str]) -> None:
     sys.argv = ["mailroom", "check", "issues/issue-01.md"]
     with pytest.raises(SystemExit) as caught:
@@ -201,6 +224,14 @@ def test_check_prints_every_problem_on_its_own_line_and_exits_1(capsys: pytest.C
     with pytest.raises(SystemExit) as caught:
         mailroom.commands.main()
     assert capsys.readouterr().out == "subject too long\nno greeting\n"
+    assert caught.value.code == 1
+
+
+def test_check_prints_preview_repeats_subject_and_exits_1(capsys: pytest.CaptureFixture[str]) -> None:
+    sys.argv = ["mailroom", "check", "test_issues/preview-repeats-subject.md"]
+    with pytest.raises(SystemExit) as caught:
+        mailroom.commands.main()
+    assert capsys.readouterr().out == "preview repeats subject\n"
     assert caught.value.code == 1
 
 

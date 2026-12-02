@@ -1114,3 +1114,12 @@ def test_after_a_send_to_all_24_the_report_says_8_per_group_and_no_failures(caps
     sys.argv = ["mailroom", "report", "--run-date", SEND_DATE]
     mailroom.commands.main()
     assert capsys.readouterr().out == "small-business: 8\nonline-stores: 8\nagencies: 8\nNo failures\n"
+
+
+def test_report_without_outbox_sent_json_says_run_send_first_and_exits_2(capsys: pytest.CaptureFixture[str]) -> None:
+    Path(SENT).unlink(missing_ok=True)
+    sys.argv = ["mailroom", "report", "--run-date", SEND_DATE]
+    with pytest.raises(SystemExit) as caught:
+        mailroom.commands.main()
+    assert capsys.readouterr().out == "File not found: outbox/sent.json. Run mailroom send first.\n"
+    assert caught.value.code == 2

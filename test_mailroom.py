@@ -1180,3 +1180,50 @@ def test_report_without_outbox_sent_json_says_run_send_first_and_exits_2(capsys:
         mailroom.commands.main()
     assert capsys.readouterr().out == "File not found: outbox/sent.json. Run mailroom send first.\n"
     assert caught.value.code == 2
+
+
+def hook_text(tool_name: str, tool_input: dict[str, object]) -> str:
+    return json.dumps({"tool_name": tool_name, "tool_input": tool_input})
+
+
+def test_guard_blocks_send_email_to_sara_ali_at_gmail_with_a_reason_and_exits_2(capsys: pytest.CaptureFixture[str]) -> None:
+    text = hook_text("mcp__resend__send-email", {"to": "sara.ali@gmail.com", "subject": "Hi", "text": "Hello"})
+    with pytest.raises(SystemExit) as caught:
+        mailroom.commands.guard(text)
+    assert capsys.readouterr().err == "Refusing to send: sara.ali@gmail.com is not at @example.com or @resend.dev\n"
+    assert caught.value.code == 2
+
+
+def test_guard_lets_send_email_to_delivered_at_resend_dev_through_and_exits_0(capsys: pytest.CaptureFixture[str]) -> None:
+    text = hook_text("mcp__resend__send-email", {"to": "delivered@resend.dev", "subject": "Hi", "text": "Hello"})
+    with pytest.raises(SystemExit) as caught:
+        mailroom.commands.guard(text)
+    assert capsys.readouterr().err == ""
+    assert caught.value.code == 0
+
+
+def test_guard_lets_another_tool_through_and_exits_0(capsys: pytest.CaptureFixture[str]) -> None:
+    text = hook_text("Bash", {"command": "uv run pytest"})
+    with pytest.raises(SystemExit) as caught:
+        mailroom.commands.guard(text)
+    assert capsys.readouterr().err == ""
+    assert caught.value.code == 0
+
+
+def test_subscribers_with_a_subscribers_file_reports_that_files_row_problems_and_exits_1(capsys: pytest.CaptureFixture[str]) -> None:
+    sys.argv = ["mailroom", "subscribers", "--subscribers", "test_data/two-problems-in-one-row.csv"]
+    with pytest.raises(SystemExit) as caught:
+        mailroom.commands.main()
+    assert capsys.readouterr().out == (
+        "row 2, group: is not small-business, online-stores or agencies\n"
+        "row 2, consent: is empty\n"
+    )
+    assert caught.value.code == 1
+
+
+def test_send_dry_run_with_a_missing_subscribers_file_says_file_not_found_and_exits_2(capsys: pytest.CaptureFixture[str]) -> None:
+    sys.argv = ["mailroom", "send", "issues/issue-01.md", "--dry-run", "--subscribers", "data/nope.csv"]
+    with pytest.raises(SystemExit) as caught:
+        mailroom.commands.main()
+    assert capsys.readouterr().out == "File not found: data/nope.csv\n"
+    assert caught.value.code == 2

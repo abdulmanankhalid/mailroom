@@ -26,6 +26,7 @@
 - Every send has an idempotency key, made from the issue and the recipient.
 - Send with a limit on how many at once.
 - When something breaks, show me the full error before changing anything.
+- Undo a bad merge with a revert pull request, then add the test that would have caught it.
 
 ## How I learn
 

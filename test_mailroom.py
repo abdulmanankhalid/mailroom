@@ -141,9 +141,9 @@ def test_no_first_name_in_the_body_is_one_problem() -> None:
     assert mailroom.check_issue(mailroom.Issue(issue_text)) == ["no greeting"]
 
 
-def test_two_links_is_one_problem_even_when_one_is_http() -> None:
+def test_two_links_one_of_them_http_is_two_problems() -> None:
     issue_text = TOP + GREETING + LINK + HTTP_LINK + SIGN_OFF + FOOTER
-    assert mailroom.check_issue(mailroom.Issue(issue_text)) == ["not exactly one link"]
+    assert mailroom.check_issue(mailroom.Issue(issue_text)) == ["not exactly one link", "link not https"]
 
 
 def test_no_footer_and_no_greeting_is_two_problems() -> None:
@@ -232,6 +232,14 @@ def test_check_prints_preview_repeats_subject_and_exits_1(capsys: pytest.Capture
     with pytest.raises(SystemExit) as caught:
         mailroom.commands.main()
     assert capsys.readouterr().out == "preview repeats subject\n"
+    assert caught.value.code == 1
+
+
+def test_check_prints_link_not_https_and_exits_1(capsys: pytest.CaptureFixture[str]) -> None:
+    sys.argv = ["mailroom", "check", "test_issues/http-link.md"]
+    with pytest.raises(SystemExit) as caught:
+        mailroom.commands.main()
+    assert capsys.readouterr().out == "link not https\n"
     assert caught.value.code == 1
 
 
@@ -397,7 +405,7 @@ def test_personalize_leaves_the_original_issue_as_it_was() -> None:
 
 def test_one_http_link_is_one_problem() -> None:
     issue_text = TOP + GREETING + HTTP_LINK + SIGN_OFF + FOOTER
-    assert mailroom.check_issue(mailroom.Issue(issue_text)) == ["not exactly one link"]
+    assert mailroom.check_issue(mailroom.Issue(issue_text)) == ["link not https"]
 
 
 NEW_SIGNUPS = "data/new-signups.csv"
@@ -1171,4 +1179,58 @@ def test_report_without_outbox_sent_json_says_run_send_first_and_exits_2(capsys:
     with pytest.raises(SystemExit) as caught:
         mailroom.commands.main()
     assert capsys.readouterr().out == "File not found: outbox/sent.json. Run mailroom send first.\n"
+    assert caught.value.code == 2
+
+
+def hook_text(tool_name: str, tool_input: dict[str, object]) -> str:
+    return json.dumps({"tool_name": tool_name, "tool_input": tool_input})
+
+
+def test_guard_blocks_send_email_to_sara_ali_at_gmail_with_a_reason_and_exits_2(capsys: pytest.CaptureFixture[str]) -> None:
+    text = hook_text("mcp__resend__send-email", {"to": "sara.ali@gmail.com", "subject": "Hi", "text": "Hello"})
+    with pytest.raises(SystemExit) as caught:
+        mailroom.commands.guard(text)
+    assert capsys.readouterr().err == "Refusing to send: sara.ali@gmail.com is not at @example.com or @resend.dev\n"
+    assert caught.value.code == 2
+
+
+def test_guard_lets_send_email_to_delivered_at_resend_dev_through_and_exits_0(capsys: pytest.CaptureFixture[str]) -> None:
+    text = hook_text("mcp__resend__send-email", {"to": "delivered@resend.dev", "subject": "Hi", "text": "Hello"})
+    with pytest.raises(SystemExit) as caught:
+        mailroom.commands.guard(text)
+    assert capsys.readouterr().err == ""
+    assert caught.value.code == 0
+
+
+def test_guard_lets_another_tool_through_and_exits_0(capsys: pytest.CaptureFixture[str]) -> None:
+    text = hook_text("Bash", {"command": "uv run pytest"})
+    with pytest.raises(SystemExit) as caught:
+        mailroom.commands.guard(text)
+    assert capsys.readouterr().err == ""
+    assert caught.value.code == 0
+
+
+def test_subscribers_with_a_subscribers_file_reports_that_files_row_problems_and_exits_1(capsys: pytest.CaptureFixture[str]) -> None:
+    sys.argv = ["mailroom", "subscribers", "--subscribers", "test_data/two-problems-in-one-row.csv"]
+    with pytest.raises(SystemExit) as caught:
+        mailroom.commands.main()
+    assert capsys.readouterr().out == (
+        "row 2, group: is not small-business, online-stores or agencies\n"
+        "row 2, consent: is empty\n"
+    )
+    assert caught.value.code == 1
+
+
+def test_send_dry_run_with_a_missing_subscribers_file_says_file_not_found_and_exits_2(capsys: pytest.CaptureFixture[str]) -> None:
+    sys.argv = ["mailroom", "send", "issues/issue-01.md", "--dry-run", "--subscribers", "data/nope.csv"]
+    with pytest.raises(SystemExit) as caught:
+        mailroom.commands.main()
+    assert capsys.readouterr().out == "File not found: data/nope.csv\n"
+    assert caught.value.code == 2
+
+
+def test_guard_blocks_text_that_is_not_json_and_exits_2(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as caught:
+        mailroom.commands.guard("this is not json")
+    assert capsys.readouterr().err == "Cannot read the tool call: it is not JSON\n"
     assert caught.value.code == 2

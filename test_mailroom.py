@@ -352,13 +352,13 @@ def test_one_http_link_is_one_problem() -> None:
 NEW_SIGNUPS = "data/new-signups.csv"
 
 
-def test_importing_new_signups_accepts_maria_sara_tom_ines() -> None:
-    signups = mailroom.read_signups(NEW_SIGNUPS)
+def test_importing_new_signups_accepts_maria_ines() -> None:
+    signups = mailroom.read_signups(NEW_SIGNUPS, "2026-12-02")
     accepted = [signup.first_name for signup in signups if signup.subscriber is not None]
-    assert accepted == ["Maria", "Sara", "Tom", "Ines"]
+    assert accepted == ["Maria", "Ines"]
 
 
-def test_importing_new_signups_rejects_omar_lena_kofi_hana() -> None:
-    signups = mailroom.read_signups(NEW_SIGNUPS)
+def test_importing_new_signups_rejects_omar_lena_kofi_hana_sara_tom() -> None:
+    signups = mailroom.read_signups(NEW_SIGNUPS, "2026-12-02")
     rejected = [signup.first_name for signup in signups if signup.subscriber is None]
-    assert rejected == ["Omar", "Lena", "Kofi", "Hana"]
+    assert rejected == ["Omar", "Lena", "Kofi", "Hana", "Sara", "Tom"]

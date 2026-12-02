@@ -1086,10 +1086,12 @@ def test_send_with_resend_refuses_an_address_that_is_not_localhost(monkeypatch: 
 SENT = "outbox/sent.json"
 
 
-def send_issue_01_to_all_24(monkeypatch: pytest.MonkeyPatch) -> None:
+def send_issue_01_to_all_24(monkeypatch: pytest.MonkeyPatch, fails_for: str = "") -> None:
     record_waits(monkeypatch)
 
     def server(request: httpx.Request) -> httpx.Response:
+        if to_of(request) == fails_for:
+            return httpx.Response(422, json={"message": "Missing: subject"})
         return httpx.Response(200, json={"id": "email-for-" + to_of(request)})
 
     def client_for_this_test(url: str, key: str, transport: httpx.BaseTransport | None = None) -> httpx.Client:
@@ -1114,6 +1116,22 @@ def test_after_a_send_to_all_24_the_report_says_8_per_group_and_no_failures(caps
     sys.argv = ["mailroom", "report", "--run-date", SEND_DATE]
     mailroom.commands.main()
     assert capsys.readouterr().out == "small-business: 8\nonline-stores: 8\nagencies: 8\nNo failures\n"
+
+
+def test_after_a_send_where_ayesha_gets_a_422_the_report_says_small_business_7_lists_her_failure_and_exits_1(capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch) -> None:
+    with pytest.raises(SystemExit):
+        send_issue_01_to_all_24(monkeypatch, "ayesha.khan@example.com")
+    capsys.readouterr()
+    sys.argv = ["mailroom", "report", "--run-date", SEND_DATE]
+    with pytest.raises(SystemExit) as caught:
+        mailroom.commands.main()
+    assert capsys.readouterr().out == (
+        "small-business: 7\n"
+        "online-stores: 8\n"
+        "agencies: 8\n"
+        "failed, ayesha.khan@example.com: status code 422, Missing: subject\n"
+    )
+    assert caught.value.code == 1
 
 
 def test_report_without_outbox_sent_json_says_run_send_first_and_exits_2(capsys: pytest.CaptureFixture[str]) -> None:

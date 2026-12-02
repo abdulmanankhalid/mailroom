@@ -10,6 +10,11 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 PORT = 4000
 EMAILS: list[dict[str, str]] = []
 NEEDED = ["from", "to", "subject"]
+KEYS: dict[str, tuple[object, str]] = {}
+KEY_CHANGED = (
+    "This idempotency key has been used with this HTTP method and endpoint within the last 24 hours, "
+    "but the request body was modified and doesn't match the original request."
+)
 
 
 def last_event_for(to: str) -> str:
@@ -59,7 +64,20 @@ class PracticeServer(BaseHTTPRequestHandler):
         if missing != []:
             self.answer(422, {"message": "Missing: " + ", ".join(missing)})
             return
+        key = self.headers.get("Idempotency-Key")
+        if key is not None and (len(key) < 1 or len(key) > 256):
+            self.answer(400, {"name": "invalid_idempotency_key", "message": "Idempotency keys must have between 1 and 256 characters."})
+            return
+        if key is not None and key in KEYS:
+            first_body, first_id = KEYS[key]
+            if first_body != sent:
+                self.answer(409, {"name": "invalid_idempotent_request", "message": KEY_CHANGED})
+                return
+            self.answer(200, {"id": first_id})
+            return
         email_id = "email-" + str(len(EMAILS) + 1)
+        if key is not None:
+            KEYS[key] = (sent, email_id)
         to = str(sent["to"])
         EMAILS.append(
             {

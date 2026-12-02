@@ -5,8 +5,7 @@ from pathlib import Path
 
 from mailroom.checks import check_issue
 from mailroom.issue import read_issue
-from mailroom.signups import read_signups
-from mailroom.subscribers import count_all, count_group, count_recent, next_send, read_subscribers
+from mailroom.subscribers import Problem, Report, count_all, count_group, count_recent, has_right_columns, next_send, read_subscribers
 
 
 def problem_line(problem: str) -> str:
@@ -39,11 +38,34 @@ def make_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def read_or_stop(path: str, run_date: str) -> Report:
+    if not Path(path).is_file():
+        print("File not found:", path)
+        sys.exit(2)
+    if not has_right_columns(path):
+        print("Wrong columns in " + path + ": need first_name, last_name, email, group, joined_on, consent")
+        sys.exit(2)
+    return read_subscribers(path, run_date)
+
+
+def problem_text(problem: Problem) -> str:
+    return "row " + str(problem.row) + ", " + problem.field + ": " + problem.reason
+
+
+def print_problems(problems: list[Problem]) -> None:
+    for problem in problems:
+        print(problem_text(problem))
+
+
 def run_subscribers() -> None:
     parser = make_parser()
     parser.add_argument("--since-days", type=int)
     args = parser.parse_args()
-    subscribers = read_subscribers("data/subscribers.csv")
+    report = read_or_stop("data/subscribers.csv", args.run_date.isoformat())
+    if report.problems != []:
+        print_problems(report.problems)
+        sys.exit(1)
+    subscribers = report.subscribers
     if args.since_days is None:
         print("Total:", count_all(subscribers))
         for group in ["small-business", "online-stores", "agencies"]:
@@ -62,14 +84,12 @@ def run_import() -> None:
     parser = make_parser()
     parser.add_argument("file")
     args = parser.parse_args()
-    if not Path(args.file).is_file():
-        print("File not found:", args.file)
+    report = read_or_stop(args.file, args.run_date.isoformat())
+    for subscriber in report.subscribers:
+        print("accepted", subscriber.first_name)
+    print_problems(report.problems)
+    if report.problems != []:
         sys.exit(1)
-    for signup in read_signups(args.file, args.run_date.isoformat()):
-        if signup.subscriber is None:
-            print("rejected", signup.first_name)
-        else:
-            print("accepted", signup.first_name)
     sys.exit(0)
 
 

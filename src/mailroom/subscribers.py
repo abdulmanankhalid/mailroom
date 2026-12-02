@@ -1,6 +1,9 @@
 import csv
 from dataclasses import dataclass
 from datetime import date, timedelta
+from pathlib import Path
+
+COLUMNS = ["first_name", "last_name", "email", "group", "joined_on", "consent"]
 
 
 @dataclass
@@ -13,15 +16,24 @@ class Subscriber:
     consent: str
 
 
-def make_subscriber(row: dict[str, str]) -> Subscriber:
-    return Subscriber(
-        first_name=row["first_name"],
-        last_name=row["last_name"],
-        email=row["email"],
-        group=row["group"],
-        joined_on=date.fromisoformat(row["joined_on"]),
-        consent=row["consent"],
-    )
+@dataclass
+class Problem:
+    row: int
+    field: str
+    reason: str
+
+
+@dataclass
+class Report:
+    subscribers: list[Subscriber]
+    problems: list[Problem]
+
+
+def cell(row: dict[str, str | None], field: str) -> str:
+    value = row[field]
+    if value is None:
+        return ""
+    return value
 
 
 def read_date(text: str) -> date | None:
@@ -40,23 +52,69 @@ def is_group(group: str) -> bool:
     return group == "small-business" or group == "online-stores" or group == "agencies"
 
 
-def check_subscriber(row: dict[str, str]) -> Subscriber | None:
-    joined_on = read_date(row["joined_on"])
-    if joined_on is None or not is_email(row["email"]) or not is_group(row["group"]) or row["consent"] == "":
-        return None
+def shape_problems(row: dict[str, str | None], row_number: int) -> list[Problem]:
+    problems: list[Problem] = []
+    if not is_email(cell(row, "email")):
+        problems.append(Problem(row_number, "email", "is not an email address"))
+    if not is_group(cell(row, "group")):
+        problems.append(Problem(row_number, "group", "is not small-business, online-stores or agencies"))
+    if read_date(cell(row, "joined_on")) is None:
+        problems.append(Problem(row_number, "joined_on", "is not a YYYY-MM-DD date"))
+    if cell(row, "consent") == "":
+        problems.append(Problem(row_number, "consent", "is empty"))
+    return problems
+
+
+def make_subscriber(row: dict[str, str | None]) -> Subscriber:
     return Subscriber(
-        first_name=row["first_name"],
-        last_name=row["last_name"],
-        email=row["email"],
-        group=row["group"],
-        joined_on=joined_on,
-        consent=row["consent"],
+        first_name=cell(row, "first_name"),
+        last_name=cell(row, "last_name"),
+        email=cell(row, "email"),
+        group=cell(row, "group"),
+        joined_on=date.fromisoformat(cell(row, "joined_on")),
+        consent=cell(row, "consent"),
     )
 
 
-def read_subscribers(path: str) -> list[Subscriber]:
-    with open(path) as file:
-        return [make_subscriber(row) for row in csv.DictReader(file)]
+def rule_problems(subscriber: Subscriber, row_number: int, run_date: str) -> list[Problem]:
+    problems: list[Problem] = []
+    parts = subscriber.email.split("@")
+    if parts[1] != "example.com":
+        problems.append(Problem(row_number, "email", "is not at example.com"))
+    if subscriber.joined_on > date.fromisoformat(run_date):
+        problems.append(Problem(row_number, "joined_on", "is after the run date"))
+    return problems
+
+
+def follows_our_rules(subscriber: Subscriber, run_date: str) -> bool:
+    return rule_problems(subscriber, 0, run_date) == []
+
+
+def has_right_columns(path: str) -> bool:
+    first_line = Path(path).read_text(encoding="utf-8").split("\n")[0]
+    columns = first_line.strip().split(",")
+    if len(columns) != len(COLUMNS):
+        return False
+    for column in COLUMNS:
+        if column not in columns:
+            return False
+    return True
+
+
+def read_subscribers(path: str, run_date: str) -> Report:
+    report = Report([], [])
+    row_number = 1
+    with open(path, encoding="utf-8", newline="") as file:
+        for row in csv.DictReader(file):
+            row_number = row_number + 1
+            problems = shape_problems(row, row_number)
+            if problems == []:
+                subscriber = make_subscriber(row)
+                problems = rule_problems(subscriber, row_number, run_date)
+                if problems == []:
+                    report.subscribers.append(subscriber)
+            report.problems = report.problems + problems
+    return report
 
 
 def count_all(subscribers: list[Subscriber]) -> int:

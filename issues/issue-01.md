@@ -1,4 +1,4 @@
-Subject: Your AI agent, built and run for you
+Subject: Your first Quaror agent goes live Monday and it is ready
 Preview: We build an AI agent for your business and keep it running. Book a free setup call.
 
 Hi {{first_name}},

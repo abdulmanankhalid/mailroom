@@ -1,5 +1,6 @@
 import sys
 from datetime import date
+from pathlib import Path
 
 import pytest
 
@@ -450,3 +451,52 @@ def test_import_of_a_file_that_is_not_utf_8_says_so_and_exits_2(capsys: pytest.C
         mailroom.commands.main()
     assert capsys.readouterr().out == "Cannot read test_data/not-utf-8.csv: save it as UTF-8\n"
     assert caught.value.code == 2
+
+
+SEND_DATE = "2026-12-07"
+PLAN = "outbox/plan.json"
+
+
+def plan_for_issue_01() -> mailroom.Plan:
+    issue = mailroom.read_issue("issues/issue-01.md")
+    subscribers = mailroom.read_subscribers(FILE, SEND_DATE).subscribers
+    return mailroom.make_plan(issue, subscribers, SEND_DATE)
+
+
+def test_the_plan_has_one_entry_for_each_of_the_24_subscribers() -> None:
+    assert len(plan_for_issue_01().entries) == 24
+
+
+def test_the_first_entry_goes_to_ayesha_with_the_subject_and_hi_ayesha() -> None:
+    first = plan_for_issue_01().entries[0]
+    assert first.to == "ayesha.khan@example.com"
+    assert first.subject == "Your AI agent, built and run for you"
+    assert "Hi Ayesha," in first.text
+
+
+def test_the_plan_fills_the_company_address_and_the_unsubscribe_link() -> None:
+    first = plan_for_issue_01().entries[0]
+    assert "Office 12, Blue Area, Islamabad 44000" in first.text
+    assert "https://quaror.example/unsubscribe" in first.text
+    assert "{{" not in first.text
+
+
+def test_the_plan_keeps_the_run_date() -> None:
+    assert plan_for_issue_01().run_date == SEND_DATE
+
+
+def test_send_dry_run_writes_the_plan_to_the_outbox() -> None:
+    Path(PLAN).unlink(missing_ok=True)
+    sys.argv = ["mailroom", "send", "issues/issue-01.md", "--dry-run", "--run-date", SEND_DATE]
+    mailroom.commands.main()
+    assert Path(PLAN).is_file()
+
+
+def test_send_with_an_issue_that_fails_the_check_writes_no_plan(capsys: pytest.CaptureFixture[str]) -> None:
+    Path(PLAN).unlink(missing_ok=True)
+    sys.argv = ["mailroom", "send", "test_issues/two-problems.md", "--dry-run", "--run-date", SEND_DATE]
+    with pytest.raises(SystemExit) as caught:
+        mailroom.commands.main()
+    assert capsys.readouterr().out == "subject too long\nno greeting\n"
+    assert caught.value.code == 1
+    assert not Path(PLAN).is_file()

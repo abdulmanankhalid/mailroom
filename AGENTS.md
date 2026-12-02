@@ -19,6 +19,7 @@
 - Report every problem with its row. No traceback for a user's mistake.
 - A problem in a row (bad email, wrong date): report it with its row, keep checking the other rows, then exit 1. A problem with the whole file (missing, not UTF-8, wrong columns): stop right away with one sentence and exit 2.
 - The key and the address come from the environment. Sending works only against localhost or https://api.resend.com.
+- Handle each status on purpose. Never retry a 4xx.
 - When something breaks, show me the full error before changing anything.
 
 ## How I learn

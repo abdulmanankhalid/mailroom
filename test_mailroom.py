@@ -1,7 +1,9 @@
+import json
 import sys
 from datetime import date
 from pathlib import Path
 
+import httpx
 import pytest
 
 import mailroom
@@ -500,3 +502,122 @@ def test_send_with_an_issue_that_fails_the_check_writes_no_plan(capsys: pytest.C
     assert capsys.readouterr().out == "subject too long\nno greeting\n"
     assert caught.value.code == 1
     assert not Path(PLAN).is_file()
+
+
+SEEN: list[httpx.Request] = []
+
+
+def practice_server(request: httpx.Request) -> httpx.Response:
+    SEEN.append(request)
+    if request.method == "POST":
+        return httpx.Response(200, json={"id": "email-1"})
+    return httpx.Response(200, json={"id": "email-1", "last_event": "delivered"})
+
+
+def practice_client(url: str) -> httpx.Client:
+    SEEN.clear()
+    return mailroom.make_client(url, "re_practice", httpx.MockTransport(practice_server))
+
+
+def sent_body() -> dict[str, str]:
+    return json.loads(SEEN[0].content)
+
+
+SHORT_ISSUE = mailroom.Issue(TOP + "Hi there,\n\n" + LINK + SIGN_OFF + FOOTER)
+
+
+def test_send_email_posts_from_to_subject_and_text_to_emails() -> None:
+    client = practice_client("http://localhost:4000")
+    mailroom.send_email(client, "delivered@resend.dev", SHORT_ISSUE)
+    assert SEEN[0].method == "POST"
+    assert SEEN[0].url == "http://localhost:4000/emails"
+    assert sent_body() == {
+        "from": "onboarding@resend.dev",
+        "to": "delivered@resend.dev",
+        "subject": "Quaror Agent Notes starts Monday",
+        "text": SHORT_ISSUE.body,
+    }
+
+
+def test_send_email_sends_the_key_as_a_bearer_header() -> None:
+    client = practice_client("http://localhost:4000")
+    mailroom.send_email(client, "delivered@resend.dev", SHORT_ISSUE)
+    assert SEEN[0].headers["Authorization"] == "Bearer re_practice"
+
+
+def test_send_email_gives_back_the_status_code_and_the_id() -> None:
+    client = practice_client("http://localhost:4000")
+    assert mailroom.send_email(client, "delivered@resend.dev", SHORT_ISSUE) == mailroom.Sent(200, "email-1")
+
+
+def test_the_email_status_comes_from_getting_the_email_back() -> None:
+    client = practice_client("http://localhost:4000")
+    assert mailroom.email_status(client, "email-1") == "delivered"
+    assert SEEN[0].method == "GET"
+    assert SEEN[0].url == "http://localhost:4000/emails/email-1"
+
+
+def test_send_email_refuses_an_address_that_is_not_localhost() -> None:
+    client = practice_client("https://api.resend.com")
+    assert mailroom.send_email(client, "delivered@resend.dev", SHORT_ISSUE) is None
+    assert SEEN == []
+
+
+def test_send_email_refuses_a_recipient_not_at_example_com_or_resend_dev() -> None:
+    client = practice_client("http://localhost:4000")
+    assert mailroom.send_email(client, "sara.ali@gmail.com", SHORT_ISSUE) is None
+    assert SEEN == []
+
+
+def test_the_address_and_key_default_to_localhost_4000_and_re_practice() -> None:
+    assert mailroom.commands.server_address({}) == "http://localhost:4000"
+    assert mailroom.commands.api_key({}) == "re_practice"
+
+
+def test_the_address_and_key_come_from_the_environment() -> None:
+    environment = {"RESEND_API_URL": "http://localhost:5000", "RESEND_API_KEY": "re_other"}
+    assert mailroom.commands.server_address(environment) == "http://localhost:5000"
+    assert mailroom.commands.api_key(environment) == "re_other"
+
+
+def test_send_one_prints_the_status_code_the_id_and_the_status(capsys: pytest.CaptureFixture[str]) -> None:
+    client = practice_client("http://localhost:4000")
+    mailroom.commands.send_one(client, "issues/issue-01.md", "delivered@resend.dev")
+    assert capsys.readouterr().out == "status code: 200\nid: email-1\nstatus: delivered\n"
+
+
+def test_send_one_says_hi_there_and_fills_every_placeholder() -> None:
+    client = practice_client("http://localhost:4000")
+    mailroom.commands.send_one(client, "issues/issue-01.md", "delivered@resend.dev")
+    text = sent_body()["text"]
+    assert "Hi there," in text
+    assert "Office 12, Blue Area, Islamabad 44000" in text
+    assert "https://quaror.example/unsubscribe" in text
+    assert "{{" not in text
+
+
+def test_send_one_with_an_issue_that_fails_the_check_sends_nothing_and_exits_1(capsys: pytest.CaptureFixture[str]) -> None:
+    client = practice_client("http://localhost:4000")
+    with pytest.raises(SystemExit) as caught:
+        mailroom.commands.send_one(client, "test_issues/two-problems.md", "delivered@resend.dev")
+    assert capsys.readouterr().out == "subject too long\nno greeting\n"
+    assert caught.value.code == 1
+    assert SEEN == []
+
+
+def test_send_one_to_a_recipient_not_at_example_com_or_resend_dev_says_so_and_exits_2(capsys: pytest.CaptureFixture[str]) -> None:
+    client = practice_client("http://localhost:4000")
+    with pytest.raises(SystemExit) as caught:
+        mailroom.commands.send_one(client, "issues/issue-01.md", "sara.ali@gmail.com")
+    assert capsys.readouterr().out == "Refusing to send: sara.ali@gmail.com is not at @example.com or @resend.dev\n"
+    assert caught.value.code == 2
+    assert SEEN == []
+
+
+def test_send_one_to_an_address_that_is_not_localhost_says_so_and_exits_2(capsys: pytest.CaptureFixture[str]) -> None:
+    client = practice_client("https://api.resend.com")
+    with pytest.raises(SystemExit) as caught:
+        mailroom.commands.send_one(client, "issues/issue-01.md", "delivered@resend.dev")
+    assert capsys.readouterr().out == "Refusing to send: https://api.resend.com is not localhost\n"
+    assert caught.value.code == 2
+    assert SEEN == []

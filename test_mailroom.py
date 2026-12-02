@@ -383,3 +383,26 @@ def test_an_email_not_at_example_com_breaks_our_rules() -> None:
 def test_joining_after_the_run_date_breaks_our_rules() -> None:
     subscriber = sample_subscriber("tom.lee@example.com", "2027-01-15")
     assert not mailroom.follows_our_rules(subscriber, "2026-12-02")
+
+
+def test_import_prints_one_line_per_row_and_exits_0(capsys: pytest.CaptureFixture[str]) -> None:
+    sys.argv = ["mailroom", "import", NEW_SIGNUPS, "--run-date", "2026-11-20"]
+    with pytest.raises(SystemExit) as caught:
+        mailroom.commands.main()
+    assert capsys.readouterr().out == "accepted Maria\nrejected Omar\nrejected Lena\nrejected Kofi\nrejected Hana\nrejected Sara\nrejected Tom\naccepted Ines\n"
+    assert caught.value.code == 0
+
+
+def test_import_leaves_the_subscribers_file_as_it_was() -> None:
+    sys.argv = ["mailroom", "import", NEW_SIGNUPS, "--run-date", "2026-11-20"]
+    with pytest.raises(SystemExit):
+        mailroom.commands.main()
+    assert mailroom.count_all(mailroom.read_subscribers(FILE)) == 24
+
+
+def test_import_says_file_not_found_and_exits_1(capsys: pytest.CaptureFixture[str]) -> None:
+    sys.argv = ["mailroom", "import", "data/nope.csv"]
+    with pytest.raises(SystemExit) as caught:
+        mailroom.commands.main()
+    assert capsys.readouterr().out == "File not found: data/nope.csv\n"
+    assert caught.value.code == 1

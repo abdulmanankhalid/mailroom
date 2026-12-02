@@ -316,3 +316,8 @@ def test_next_send_check_shows_the_usage_and_exits_1(capsys) -> None:
         mailroom.commands.main()
     assert capsys.readouterr().out == "Usage: mailroom subscribers | mailroom next-send | mailroom check <issue file>\n"
     assert caught.value.code == 1
+
+
+def test_the_30_day_count_takes_the_run_date_as_text() -> None:
+    subscribers = mailroom.read_subscribers(FILE)
+    assert mailroom.count_recent(subscribers, 30, "2026-11-20") == 7
